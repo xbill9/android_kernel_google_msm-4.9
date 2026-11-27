@@ -284,10 +284,12 @@ go_write:
 	if (cp_reason) {
 		/* all the dirty node pages should be flushed for POR */
 		ret = f2fs_sync_fs(inode->i_sb, 1);
-		if (ret)
+		if (ret) {
 			f2fs_warn(sbi,
 				"f2fs_sync_fs failed %d dsync=%d atomic=%d",
 				ret, datasync, atomic);
+			goto out;
+		}
 
 		/*
 		 * We've secured consistency through sync_fs. Following pino
@@ -2091,7 +2093,12 @@ static int f2fs_ioc_shutdown(struct file *filp, unsigned long arg)
 		sb = freeze_bdev(sb->s_bdev);
 		if (IS_ERR(sb)) {
 			ret = PTR_ERR(sb);
-			goto out;
+			if (ret != -EIO || !f2fs_cp_error(sbi))
+				goto out;
+			/* fs has stopped already, shutdown it anyway */
+			f2fs_stop_checkpoint(sbi, false);
+			set_sbi_flag(sbi, SBI_IS_SHUTDOWN);
+			break;
 		}
 		if (sb) {
 			f2fs_stop_checkpoint(sbi, false);
@@ -2102,7 +2109,7 @@ static int f2fs_ioc_shutdown(struct file *filp, unsigned long arg)
 	case F2FS_GOING_DOWN_METASYNC:
 		/* do checkpoint only */
 		ret = f2fs_sync_fs(sb, 1);
-		if (ret)
+		if (ret && (ret != -EIO || !f2fs_cp_error(sbi)))
 			goto out;
 		f2fs_stop_checkpoint(sbi, false);
 		set_sbi_flag(sbi, SBI_IS_SHUTDOWN);
@@ -2144,6 +2151,14 @@ static int f2fs_ioc_shutdown(struct file *filp, unsigned long arg)
 
 	f2fs_update_time(sbi, REQ_TIME);
 out:
+	/*
+	 * If filesystem has already stopped, e.g. it was shutdown before,
+	 * freeze_bdev() or f2fs_sync_fs() will fail w/ -EIO, let's return
+	 * 0 for such case, as other filesystems did.
+	 */
+	if (ret == -EIO && f2fs_cp_error(sbi))
+		ret = 0;
+
 	if (in != F2FS_GOING_DOWN_FULLSYNC)
 		mnt_drop_write_file(filp);
 
