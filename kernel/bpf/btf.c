@@ -2331,7 +2331,7 @@ static int btf_enum_check_kflag_member(struct btf_verifier_env *env,
 			return -EINVAL;
 		}
 
-		nr_bits = int_bitsize;
+		nr_bits = member_type->size * BITS_PER_BYTE;
 	} else if (nr_bits > int_bitsize) {
 		btf_verifier_log_member(env, struct_type, member,
 					"Invalid member bitfield_size");
@@ -2416,16 +2416,32 @@ static void btf_enum_log(struct btf_verifier_env *env,
 	btf_verifier_log(env, "size=%u vlen=%u", t->size, btf_type_vlen(t));
 }
 
+static u64 btf_enum_read(const struct btf_type *t, const void *data)
+{
+	switch (t->size) {
+	case 1:
+		return *(u8 *)data;
+	case 2:
+		return *(u16 *)data;
+	case 4:
+		return *(u32 *)data;
+	default:
+		return *(u64 *)data;
+	}
+}
+
 static void btf_enum_seq_show(const struct btf *btf, const struct btf_type *t,
 			      u32 type_id, void *data, u8 bits_offset,
 			      struct seq_file *m)
 {
 	const struct btf_enum *enums = btf_type_enum(t);
 	u32 i, nr_enums = btf_type_vlen(t);
-	int v = *(int *)data;
+	/* Old compilers don't set the flag for negative values */
+	u32 mask = t->size < 4 ? BIT(t->size * BITS_PER_BYTE) - 1 : U32_MAX;
+	int v = btf_enum_read(t, data);
 
 	for (i = 0; i < nr_enums; i++) {
-		if (v == enums[i].val) {
+		if (!((v ^ enums[i].val) & mask)) {
 			seq_printf(m, "%s",
 				   __btf_name_by_offset(btf,
 							enums[i].name_off));
