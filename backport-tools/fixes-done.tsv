@@ -1504,3 +1504,6 @@
 1501	5677cf0e039b	tun: flush uc and mc addresses in TUNSETLINK	ported	d7656f5f0ce5	no PRE_TYPE_CHANGE notifier in 4.9
 1502	337546e83fc7	mm/oom_kill.c: prevent a race between process_mrelease and exit_mmap	ported	7c8521301574	in the process_mrelease backport (mmget_not_zero)
 1503	95c16f9d9cf9	binder: use EINTR for interrupted wait for work	ported	2bb01e999a33	no Fixes: tag (not in the scan); found from captured gms.unstable crashes
+1504	766907cdaeef	bpf: Fail loads from a network header that was not set	ported	7ee06f3de250	
+1505	6c8d5a113c23	bpf: Fix reads past an enum in prints of BTF data	ported	b19f0d7f960d	no enum64, no kflag on enums in 4.9 BTF: btf_enum_seq_show()
+1506	3d6d222bb979	bpf: Take the attach type of the target for tail calls of an extension	n/a	-	no BPF_PROG_TYPE_EXT in this tree
