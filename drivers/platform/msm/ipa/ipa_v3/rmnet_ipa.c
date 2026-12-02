@@ -1146,6 +1146,7 @@ static netdev_tx_t ipa3_wwan_xmit(struct sk_buff *skb, struct net_device *dev)
 				wwan_ptr->outstanding_high,
 				netif_queue_stopped(dev));
 			IPAWANDBG_LOW("qmap_chk(%d)\n", qmap_check);
+			netif_trans_update(dev);
 			netif_stop_queue(dev);
 			return NETDEV_TX_BUSY;
 		}
@@ -1162,6 +1163,13 @@ send:
 			IPA_RM_RESOURCE_WWAN_0_PROD);
 	}
 	if (ret == -EINPROGRESS) {
+		/*
+		 * The watchdog times a stopped queue from the last packet
+		 * sent, which can be long ago when the link was idle: count
+		 * from now, or a wait of a few ms for the clock vote reads as
+		 * a transmit timeout.
+		 */
+		netif_trans_update(dev);
 		netif_stop_queue(dev);
 		return NETDEV_TX_BUSY;
 	}
@@ -1208,6 +1216,8 @@ static void ipa3_wwan_tx_timeout(struct net_device *dev)
 	if (atomic_read(&wwan_ptr->outstanding_pkts) != 0)
 		IPAWANERR("[%s] data stall in UL, %d outstanding\n",
 			dev->name, atomic_read(&wwan_ptr->outstanding_pkts));
+	else
+		IPAWANERR("[%s] queue stopped, 0 outstanding\n", dev->name);
 }
 
 /**
