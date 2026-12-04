@@ -1922,7 +1922,9 @@ static void ffs_data_put(struct ffs_data *ffs)
 		inst_status = name_to_inst_status(ffs->dev_name, false);
 		if (!IS_ERR(inst_status)) {
 			ffs_dev_lock();
-			inst_status->ffs_data = NULL;
+			/* a mount that failed with -EBUSY is not the one stored */
+			if (inst_status->ffs_data == ffs)
+				inst_status->ffs_data = NULL;
 			ffs_dev_unlock();
 		}
 		ffs_data_clear(ffs);
@@ -3986,6 +3988,13 @@ static void ffs_inst_clean(struct f_fs_opts *opts,
 	inst_status->opts = NULL;
 
 	ffs_dev_lock();
+	/*
+	 * A mount whose descriptors are not written, or whose files are all
+	 * closed again, is not in dev->ffs_data but still points to the dev.
+	 */
+	if (inst_status->ffs_data &&
+	    inst_status->ffs_data->private_data == opts->dev)
+		inst_status->ffs_data->private_data = NULL;
 	_ffs_free_dev(opts->dev);
 	ffs_dev_unlock();
 	kfree(opts);
