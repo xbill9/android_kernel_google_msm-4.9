@@ -1507,3 +1507,5 @@
 1504	766907cdaeef	bpf: Fail loads from a network header that was not set	ported	7ee06f3de250	
 1505	6c8d5a113c23	bpf: Fix reads past an enum in prints of BTF data	ported	b19f0d7f960d	no enum64, no kflag on enums in 4.9 BTF: btf_enum_seq_show()
 1506	3d6d222bb979	bpf: Take the attach type of the target for tail calls of an extension	n/a	-	no BPF_PROG_TYPE_EXT in this tree
+1507	0c79efef1680	net: zero the tail of ha->addr when allocating address list entries	ported	eb0d0e244444	the allocation is in __hw_addr_create_ex()
+1508	1213df0bc599	xfrm/compat: pass on the translated length of a socket policy	n/a	-	xfrm compat path compiled out: CONFIG_ANDROID=y, no CONFIG_XFRM_USER_COMPAT
