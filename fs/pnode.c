@@ -276,6 +276,21 @@ static int propagate_one(struct mount *m)
 	last_dest = m;
 	last_source = child;
 	hlist_add_head(&child->mnt_hash, list);
+	/*
+	 * A mount already at @mp on @m would be tucked under this copy, onto
+	 * its root. Refuse that for a root that dont_mount() was called on.
+	 * The root is a mountpoint by now (attach_recursive_mnt() took it), so
+	 * either we see the flag or detach_mounts() finds the mount.
+	 */
+	if (cant_mount(child->mnt.mnt_root)) {
+		struct mount *q;
+
+		read_seqlock_excl(&mount_lock);
+		q = __lookup_mnt(&m->mnt, mp->m_dentry);
+		read_sequnlock_excl(&mount_lock);
+		if (q && q != first_source)
+			return -ENOENT;
+	}
 	return count_mounts(m->mnt_ns, child);
 }
 
