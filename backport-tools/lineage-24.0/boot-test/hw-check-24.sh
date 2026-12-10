@@ -171,8 +171,14 @@ bat() { sh_ cat /sys/class/power_supply/battery/$1; }
 lvl=$(bat capacity); stat=$(bat status); tmp=$(bat temp); mv=$(( $(bat voltage_now) / 1000 ))
 # a charger shows up as usb, a computer's port as pc_port
 for ps in usb pc_port; do usb=$(sh_ cat /sys/class/power_supply/$ps/online); [ "$usb" = 1 ] && break; done
+how=online
+# A charge limit (google_charger: lowerbd/upperbd) turns the input off at the limit: the charger
+# is still plugged in (usb/present 1) but reads offline and the battery reads Discharging.
+if [ "$usb" != 1 ] && [ "$(sh_ cat /sys/class/power_supply/usb/present)" = 1 ]; then
+  ps=usb; usb=1; how="present, not charging (charge limit)"
+fi
 if [ "$usb" = 1 ] && [ "$tmp" -gt 0 ] && [ "$tmp" -lt 450 ]; then
-  res PASS battery "$lvl%, $stat, $((tmp/10)).$((tmp%10)) C, $mv mV, $ps online ($(sh_ cat /sys/class/power_supply/$ps/type))"
+  res PASS battery "$lvl%, $stat, $((tmp/10)).$((tmp%10)) C, $mv mV, $ps $how ($(sh_ cat /sys/class/power_supply/$ps/type))"
 else res FAIL battery "$lvl%, $stat, temp $tmp (tenths C), $mv mV, usb and pc_port offline"; fi
 
 # Storage: write and read back 256 MB on /data
