@@ -36,7 +36,9 @@ static int ip_local_port_range_max[] = { 65535, 65535 };
 static int tcp_adv_win_scale_min = -31;
 static int tcp_adv_win_scale_max = 31;
 static int tcp_min_snd_mss_min = TCP_MIN_SND_MSS;
-static int tcp_min_snd_mss_max = 65535;
+/* Largest MSS fitting in an IPv4 packet, and below GSO_BY_FRAGS. */
+static int tcp_min_snd_mss_max = IP_MAX_MTU - sizeof(struct iphdr) -
+				 sizeof(struct tcphdr);
 static int ip_ttl_min = 1;
 static int ip_ttl_max = 255;
 static int tcp_syn_retries_min = 1;
