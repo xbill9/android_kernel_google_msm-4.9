@@ -266,8 +266,11 @@ void free_pid(struct pid *pid)
 	for (i = 0; i <= pid->level; i++) {
 		struct upid *upid = pid->numbers + i;
 		struct pid_namespace *ns = upid->ns;
+		unsigned int nr_hashed = ns->nr_hashed - 1;
+
 		hlist_del_rcu(&upid->pid_chain);
-		switch(--ns->nr_hashed) {
+		WRITE_ONCE(ns->nr_hashed, nr_hashed);
+		switch (nr_hashed) {
 		case 2:
 		case 1:
 			/* When all that is left in the pid namespace
@@ -279,7 +282,7 @@ void free_pid(struct pid *pid)
 		case PIDNS_HASH_ADDING:
 			/* Handle a fork failure of the first process */
 			WARN_ON(ns->child_reaper);
-			ns->nr_hashed = 0;
+			WRITE_ONCE(ns->nr_hashed, 0);
 			/* fall through */
 		case 0:
 			schedule_work(&ns->proc_work);
@@ -342,7 +345,7 @@ struct pid *alloc_pid(struct pid_namespace *ns)
 	for ( ; upid >= pid->numbers; --upid) {
 		hlist_add_head_rcu(&upid->pid_chain,
 				&pid_hash[pid_hashfn(upid->nr, upid->ns)]);
-		upid->ns->nr_hashed++;
+		WRITE_ONCE(upid->ns->nr_hashed, upid->ns->nr_hashed + 1);
 	}
 	spin_unlock_irq(&pidmap_lock);
 
@@ -363,7 +366,7 @@ out_free:
 void disable_pid_allocation(struct pid_namespace *ns)
 {
 	spin_lock_irq(&pidmap_lock);
-	ns->nr_hashed &= ~PIDNS_HASH_ADDING;
+	WRITE_ONCE(ns->nr_hashed, ns->nr_hashed & ~PIDNS_HASH_ADDING);
 	spin_unlock_irq(&pidmap_lock);
 }
 
