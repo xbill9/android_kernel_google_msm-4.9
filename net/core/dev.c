@@ -4090,21 +4090,32 @@ void generic_xdp_tx(struct sk_buff *skb, struct bpf_prog *xdp_prog,
 {
 	struct net_device *dev = skb->dev;
 	struct netdev_queue *txq;
-	bool free_skb = true;
 	int cpu, rc;
 
 	txq = netdev_pick_tx(dev, skb, NULL);
+	skb = validate_xmit_skb_list(skb, dev);
+	if (!skb) {
+		trace_xdp_exception(dev, xdp_prog, act);
+		return;
+	}
+
 	cpu = smp_processor_id();
 	HARD_TX_LOCK(dev, txq, cpu);
-	if (!netif_xmit_stopped(txq)) {
-		rc = netdev_start_xmit(skb, dev, txq, 0);
-		if (dev_xmit_complete(rc))
-			free_skb = false;
+	while (skb && !netif_xmit_stopped(txq)) {
+		struct sk_buff *next = skb->next;
+
+		skb->next = NULL;
+		rc = netdev_start_xmit(skb, dev, txq, false);
+		if (!dev_xmit_complete(rc)) {
+			skb->next = next;
+			break;
+		}
+		skb = next;
 	}
 	HARD_TX_UNLOCK(dev, txq);
-	if (free_skb) {
+	if (skb) {
 		trace_xdp_exception(dev, xdp_prog, act);
-		kfree_skb(skb);
+		kfree_skb_list(skb);
 	}
 }
 EXPORT_SYMBOL_GPL(generic_xdp_tx);
