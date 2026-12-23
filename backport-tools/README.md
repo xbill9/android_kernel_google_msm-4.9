@@ -24,8 +24,8 @@ in git history before that date.
 
 ## Taking upstream fixes
 
-    sargo update        # commits the new fixes that apply as is, builds, tests on the phone,
-                        # pushes and publishes on PASS; lists the fixes that need a hand merge
+    sargo update        # commits the new fixes that apply as is, tests the kernel on the phones,
+                        # then builds and publishes the ROM on PASS; lists the fixes that need a hand merge
     # hand-merge those (then `sargo test --push`), or record them in fixes-done.tsv as n/a
     backport-tools/check-upstream.sh --write   # refresh the table, so the next run lists only newer fixes
 

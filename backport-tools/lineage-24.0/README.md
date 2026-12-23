@@ -9,7 +9,7 @@ the one marked Latest has passed the hardware check on a phone. Current test res
 
 | Command | Does | Time |
 |---|---|---|
-| `sargo update` | pulls LineageOS (rebasing the forks), commits the upstream kernel fixes that apply as is, builds the ROM with this kernel tree, RAM-boots the ROM's kernel on the plugged-in phone and runs every test (nothing flashed). On PASS it pushes the kernel and publishes the ROM as a prerelease; on FAIL nothing is pushed or published | 1 to 3 h |
+| `sargo update` | pulls LineageOS (rebasing the forks), commits the upstream kernel fixes that apply as is, builds the kernel, RAM-boots it on the phones and runs every test (nothing flashed; skipped when this same image has passed). On PASS it pushes the kernel, builds the ROM with it, boots the ROM on this machine's phone, publishes it as a prerelease and installs it on every phone; on FAIL it stops before the ROM build | 1 to 3 h |
 | `sargo install` | installs the newest release on the phone (data kept, Google apps kept), compiles apps, runs the hardware check and marks the release Latest if it passes; `sargo install tested` takes the Latest one | 12 min, no taps (2026-11-19, four phones at once with `sargo install --all`); a phone without Google apps goes to recovery once |
 | `sargo test` | tests a kernel change in progress without building the ROM: builds the kernel at HEAD and runs the same tests; `--push` pushes on PASS; `--local` runs every check on this machine's phone alone | 15 min build + 22 min test |
 
@@ -165,7 +165,8 @@ the host compiler.
 
 The kernel is built once, by `kbuild.sh --rom`, before `m bacon` and in the directory the platform
 build uses. kbuild compares saved command lines, so the paths, build user and host must be the ones
-the platform build passes; `sargo update` prints a note when the ROM build relinked the kernel.
+the platform build passes; `sargo update` stops when the ROM build relinked the kernel, since the
+ROM's kernel would then not be the tested one.
 
 ## Gotchas
 

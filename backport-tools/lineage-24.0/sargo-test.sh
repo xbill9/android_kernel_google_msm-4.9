@@ -210,6 +210,7 @@ if [ -n "$BUILD" ]; then
   bash "$L24/kbuild.sh" --rom > "$KLOG" 2>&1 || { tail -20 "$KLOG"; echo "FAIL: kernel build (log: $KLOG)"; exit 1; }
   WANT=$(cat "$KOUT/include/config/kernel.release")
 fi
+KSUM=$(sha256sum < "$KOUT/arch/arm64/boot/Image.lz4")
 PH=$(grep -vE '^\s*(#|$)' "$L24/phones.conf" 2>/dev/null || echo "local unit,smoke,hw,vts,cts")
 [ -n "$LOCAL" ] && PH="local unit,smoke,hw,vts,cts"
 # A line naming this machine is its own phone: phones.conf then reads the same on every machine.
@@ -275,6 +276,9 @@ R=$BT/results.tsv
 [ -f "$R" ] || printf 'date\tcommit\tverdict\tinstalled build\treport\n' > "$R"
 printf '%s\t%s\t%s\t%s\t%s\n' "$(date '+%F %H:%M')" "$(git -C "$SRC" log -1 --format=%h --abbrev=12 -- ':(top)' ':(top,exclude)backport-tools' ':(top,exclude,glob)*.md')" "$verdict" \
   "$(adb shell getprop ro.lineage.version 2>/dev/null | tr -d '\r')" "${TOP#$HOME/}" >> "$R"
+# sargo update skips the test for an image that has passed every check in phones.conf.
+[ "$verdict" = PASS ] && [ -z "$LOCAL" ] && [ "$KSUM" = "$(sha256sum < "$KOUT/arch/arm64/boot/Image.lz4")" ] \
+  && [ "$CTS_MODS" = CtsNetTestCases ] && echo "$KSUM" > ~/sargo-bpf-test/last-pass.sha256
 say "$verdict: $WANT (report: $S)"
 if [ -n "$PUSH" ] && [ "$verdict" = PASS ]; then
   git -C "$SRC" add "$R" && git -C "$SRC" commit -q -m "boot-test: sargo-test PASS on $(cut -f2 <<< "$(tail -1 "$R")")" -- "$R" \

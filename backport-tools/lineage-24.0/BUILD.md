@@ -87,17 +87,15 @@ the files it keeps, and a build that already finished then redoes 186,251 steps.
 setsid nohup sargo update > ~/sargo-bpf-test/logs/sargo-update-$(date +%Y%m%d-%H%M).log 2>&1 < /dev/null &
 ```
 
-`sargo update` does four things and stops at the first failure:
+`sargo update` does this and stops at the first failure:
 
 1. Pulls this repository, commits the upstream kernel fixes that apply as is
    (`backport-tools/check-upstream.sh --apply`), copies the local manifest into
    the tree, runs `repo sync`, rebases any fork that is behind upstream and
    pushes it (it stops on a conflict), and puts this repository's kernel commit
    into the tree's `kernel/google/msm-4.9`.
-2. `lunch lineage_sargo cp2a userdebug` and `m bacon -j$(nproc)`, logged to
-   `~/sargo-bpf-test/logs/build-24.log`.
-3. `sargo-test.sh` on the ROM's own kernel, on every phone in `phones.conf` at
-   once: RAM-boots it inside each phone's own boot image (nothing flashed),
+2. `kbuild.sh --rom` builds the kernel in the ROM's `KERNEL_OBJ`, then
+   `sargo-test.sh` tests it on every phone in `phones.conf` at once: RAM-boots it inside each phone's own boot image (nothing flashed),
    runs that phone's share of the unit tests, smoke test, hardware check, VTS
    net and CTS net, and returns each phone to its installed kernel. Phones on
    other machines are reached over SSH. With three phones the test takes 22
@@ -105,12 +103,18 @@ setsid nohup sargo update > ~/sargo-bpf-test/logs/sargo-update-$(date +%Y%m%d-%H
    A fourth phone (`yoga9i`, no SIM) repeats unit, smoke and VTS net in
    about 8 minutes, inside the CTS time.
    On PASS it records the result in `boot-test/results.tsv` and pushes `main`.
-4. Copies the OTA zip, `boot.img`, `dtbo.img`, `vbmeta.img` and the manifest to
+   An image that has already passed (`~/sargo-bpf-test/last-pass.sha256`) is
+   not tested again. On FAIL the update stops here, before the ROM build.
+3. `lunch lineage_sargo cp2a userdebug` and `m bacon -j$(nproc)`, logged to
+   `~/sargo-bpf-test/logs/build-24.log`.
+   It packages the kernel of step 2, and stops if the build relinked it.
+4. Installs the ROM on this machine's phone and checks that it boots.
+5. Copies the OTA zip, `boot.img`, `dtbo.img`, `vbmeta.img` and the manifest to
    `~/sargo-bpf-test/build-24.0-<date>/` and publishes them as the prerelease
    `lineage-24.0-sargo-<date>`, with the test result in the notes.
+6. Installs the release on every phone in `phones.conf`.
 
-With no phone plugged in it stops after the build: an untested ROM is not
-published.
+With no phone plugged in it stops after the kernel build.
 
 Start it with `setsid nohup` or in tmux, never as a Claude Code background
 shell: Claude Code stops its own background shells under memory pressure, and

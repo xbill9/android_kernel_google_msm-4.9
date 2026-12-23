@@ -2,10 +2,11 @@
 # LineageOS 24.0 for the Pixel 3a (sargo): one command. Installed as ~/bin/sargo.
 #
 #   sargo update     pull LineageOS (and rebase the forks), commit the upstream kernel fixes that
-#                    apply as is, build the ROM with this kernel tree, then test that ROM's kernel
-#                    on the phones (RAM boot: nothing is flashed). On PASS: push the kernel,
-#                    publish the ROM as a GitHub release and install it on every phone in
-#                    phones.conf (no taps). On FAIL nothing is published or installed.
+#                    apply as is, build the kernel and test it on the phones (RAM boot: nothing
+#                    is flashed; skipped when this same image has passed). On PASS: push the
+#                    kernel, build the ROM with it, boot that on this machine's phone, publish it
+#                    as a GitHub release and install it on every phone in phones.conf (no taps).
+#                    On FAIL it stops there: no ROM build, nothing published or installed.
 #   sargo update --if-changed   the same, but stop after the pull when neither LineageOS nor the
 #                    kernel changed since the last release
 #   sargo install    install the newest release on the phone (args: --all | tested | rom.zip [gapps.zip])
@@ -69,7 +70,7 @@ if [ -n "$behind" ]; then
 fi
 # The ROM builds this tree's HEAD, including fixes not pushed yet; they are pushed only on PASS.
 # KC is the commit kbuild.sh --rom builds: the newest one that changed the kernel source.
-KC=$(git -C "$SRC" log -1 --format=%H HEAD -- . ':(exclude)backport-tools')
+KC=$(git -C "$SRC" log -1 --format=%H HEAD -- . ':(exclude)backport-tools' ':(exclude,glob)*.md')
 echo "kernel: $(git -C "$SRC" log -1 --format='%h %s' "$KC" | cut -c1-80)"
 # What this build is made of: the kernel source (without backport-tools, whose commits, such as
 # the test result each run pushes, change nothing in the ROM) and every project's revision.
@@ -82,26 +83,30 @@ fi
 # The kernel first and by itself: its LTO link and the Java compilers do not fit in memory together
 # (2026-12-15: 84 minutes for a link that takes 15 alone). The ROM build then only packages it.
 KLOG=~/sargo-bpf-test/logs/kernel-build.log
-step "2/6 build the kernel (log: $KLOG)"
+step "2/6 build the kernel (log: $KLOG) and test it on the phones"
 bash "$HERE/kbuild.sh" --rom > "$KLOG" 2>&1 || { tail -20 "$KLOG"; stop "kernel build failed (log: $KLOG)"; }
 KSUM=$(sha256sum < "$OUT/obj/KERNEL_OBJ/arch/arm64/boot/Image.lz4")
+[ "$(adb devices | grep -c 'device$')" = 1 ] || stop "no phone on adb: the kernel is built but not tested"
+# Before the ROM build, so that a kernel that does not boot costs minutes (2026-12-23: 86 minutes).
+if [ "$KSUM" = "$(cat ~/sargo-bpf-test/last-pass.sha256 2>/dev/null)" ]; then
+  echo "this kernel image has passed the test already"
+  git -C "$SRC" push -q origin main || stop "push failed"
+else
+  bash "$HERE/sargo-test.sh" --no-build --push || stop "the test failed (report above); no ROM built"
+fi
+R=$(awk -F'\t' -v k="$(git -C "$SRC" rev-parse --short=12 "$KC")" '$2 == k && $3 == "PASS"' "$HERE/boot-test/results.tsv" | tail -1)
+[ -n "$R" ] || stop "no PASS for $KC in results.tsv"
 
-step "2/6 build the ROM (log: $LOG)"
+step "3/6 build the ROM (log: $LOG)"
 ( set +eu +o pipefail
   source build/envsetup.sh
   lunch lineage_sargo cp2a userdebug && m bacon -j"$(nproc)" ) > "$LOG" 2>&1
 grep -q '#### build completed successfully' "$LOG" || { tail -30 "$LOG"; stop "ROM build failed (log: $LOG)"; }
 [ "$(git -C "$T/kernel/google/msm-4.9" rev-parse HEAD)" = "$KC" ] || stop "the ROM's kernel checkout moved during the build"
 [ "$(sha256sum < "$OUT/obj/KERNEL_OBJ/arch/arm64/boot/Image.lz4")" = "$KSUM" ] \
-  || echo "note: the ROM build relinked the kernel; its settings and kbuild.sh's differ (compare the .cmd files)"
+  || stop "the ROM build relinked the kernel, so the ROM's kernel is not the tested one; its settings and kbuild.sh's differ (compare the .cmd files)"
 
-step "3/6 test the ROM's kernel on the phone"
-[ "$(adb devices | grep -c 'device$')" = 1 ] || stop "no phone on adb: the ROM is built ($OUT) but not tested, so not published"
-bash "$HERE/sargo-test.sh" --no-build --push \
-  || stop "the test failed (report above); nothing pushed or published"
-R=$(tail -1 "$HERE/boot-test/results.tsv")
-
-# The test above boots the new kernel on each phone's installed system; this installs the whole
+# The kernel test boots the new kernel on each phone's installed system; this installs the whole
 # build on this machine's phone and boots it (20261118-1835 passed the test and did not boot).
 step "4/6 install the ROM on this machine's phone and boot it"
 bash "$HERE/phone-install-24.sh" --boot-only "$OUT/lineage_sargo-ota.zip" \

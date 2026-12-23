@@ -19,7 +19,7 @@ DEFCONFIG=
 if [ "${1:-}" = --rom ]; then
   # The newest commit that changed the kernel source, not HEAD: the version string carries the
   # commit id, and a new id alone relinks the whole kernel (full LTO).
-  KC=$(git -C "$SRC" log -1 --format=%H HEAD -- . ':(exclude)backport-tools')
+  KC=$(git -C "$SRC" log -1 --format=%H HEAD -- . ':(exclude)backport-tools' ':(exclude,glob)*.md')
   K=$B/kernel/google/msm-4.9
   if [ "$(git -C "$K" rev-parse HEAD)" != "$KC" ]; then
     git -C "$K" fetch -q --depth=1 "file://$SRC" "$KC" && git -C "$K" checkout -q "$KC" || exit 1
