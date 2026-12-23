@@ -23,8 +23,8 @@ struct lpm_trie_node;
 struct lpm_trie_node {
 	struct rcu_head rcu;
 	struct lpm_trie_node __rcu	*child[2];
-	u32				prefixlen;
-	u32				flags;
+	u16				prefixlen;
+	u16				flags;
 	u8				data[0];
 };
 
@@ -36,6 +36,12 @@ struct lpm_trie {
 	size_t				data_size;
 	raw_spinlock_t			lock;
 };
+
+/* The verifier assumes that map values are 8-byte aligned */
+static size_t trie_value_off(const struct lpm_trie *trie)
+{
+	return round_up(offsetof(struct lpm_trie_node, data) + trie->data_size, 8);
+}
 
 /* This trie implements a longest prefix match algorithm that can be used to
  * match IP addresses to a stored set of ranges.
@@ -165,7 +171,7 @@ static size_t longest_prefix_match(const struct lpm_trie *trie,
 				   const struct lpm_trie_node *node,
 				   const struct bpf_lpm_trie_key *key)
 {
-	u32 limit = min(node->prefixlen, key->prefixlen);
+	u32 limit = min_t(u32, node->prefixlen, key->prefixlen);
 	u32 prefixlen = 0, i = 0;
 
 	BUILD_BUG_ON(offsetof(struct lpm_trie_node, data) % sizeof(u32));
@@ -273,7 +279,7 @@ static void *trie_lookup_elem(struct bpf_map *map, void *_key)
 	if (!found)
 		return NULL;
 
-	return found->data + trie->data_size;
+	return (void *)found + trie_value_off(trie);
 }
 
 static struct lpm_trie_node *lpm_trie_node_alloc(const struct lpm_trie *trie,
@@ -283,7 +289,7 @@ static struct lpm_trie_node *lpm_trie_node_alloc(const struct lpm_trie *trie,
 	size_t size = sizeof(struct lpm_trie_node) + trie->data_size;
 
 	if (value)
-		size += trie->map.value_size;
+		size = trie_value_off(trie) + trie->map.value_size;
 
 	node = kmalloc_node(size, GFP_ATOMIC | __GFP_NOWARN,
 			    trie->map.numa_node);
@@ -293,7 +299,7 @@ static struct lpm_trie_node *lpm_trie_node_alloc(const struct lpm_trie *trie,
 	node->flags = 0;
 
 	if (value)
-		memcpy(node->data + trie->data_size, value,
+		memcpy((void *)node + trie_value_off(trie), value,
 		       trie->map.value_size);
 
 	return node;
@@ -562,6 +568,9 @@ static struct bpf_map *trie_alloc(union bpf_attr *attr)
 	u64 cost = sizeof(*trie), cost_per_node;
 	int ret;
 
+	/* prefixlen is a u16 */
+	BUILD_BUG_ON(LPM_DATA_SIZE_MAX * 8 > U16_MAX);
+
 	if (!capable(CAP_SYS_ADMIN))
 		return ERR_PTR(-EPERM);
 
@@ -586,8 +595,7 @@ static struct bpf_map *trie_alloc(union bpf_attr *attr)
 			  offsetof(struct bpf_lpm_trie_key, data);
 	trie->max_prefixlen = trie->data_size * 8;
 
-	cost_per_node = sizeof(struct lpm_trie_node) +
-			attr->value_size + trie->data_size;
+	cost_per_node = trie_value_off(trie) + attr->value_size;
 	cost += (u64) attr->max_entries * cost_per_node;
 
 	ret = bpf_map_charge_init(&trie->map.memory, cost);
