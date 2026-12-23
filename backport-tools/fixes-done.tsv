@@ -1518,3 +1518,41 @@
 1515	7a4b2f431908	net: don't fragment decrypted skbs	n/a	-	no skb->decrypted, kTLS or PSP in this tree
 1516	2249ae4ff9bd	xhci: Give back URB under lock in xhci_urb_dequeue()	n/a	-	no HCD_BH in 4.9 xhci: giveback is synchronous and must drop xhci->lock
 1517	d4cfe088dab7	perf: Robustify perf_ctx_{dis,en}able() vs EVENT_FLAGS	n/a	-	no perf_ctx_disable()/perf_event_pmu_context in 4.9 (from f06cc667f799, v6.7)
+1518	0ff09166d3d2	bpf, arm64: Free the offset table of a subprog in bpf_jit_free	n/a	-	no arm64 bpf_jit_free() or bpf_prog_pack here; the generic bpf_jit_free() does not free jit_data either, so a failed jit_subprogs() still leaks it
+1519	25e8549b3feb	mm/mremap: apply the mmap() offset limits on expansion	ported	cb18d87df0b9	check in vma_to_resize(); file_mmap_ok() made non-static
+1520	27ab6f2933c0	bpf: Reject offloaded maps as map-in-map inner maps	n/a	-	no driver in this tree implements map offload (BPF_OFFLOAD_MAP_ALLOC), so no offloaded map can be created
+1521	2e4b71b7047c	Bluetooth: L2CAP: Fix remote removal of fixed channels	ported	713cd704dd9f	disconnect check goes before conn->chan_lock
+1522	2e8bc2927fa5	fuse: check for bad inode in fuse_page_mkwrite()	ported	de9b996bdec3	page-based fuse_page_mkwrite()
+1523	42f59c838009	spi: Do not take board_lock under add_lock in spi_unregister_controller()	n/a	-	no CONFIG_SPI_DYNAMIC: spi_unregister_master() does not take spi_add_lock (a global lock in 4.9)
+1524	5bd0fad45029	mm/oom_kill: check permission in process_mrelease()	ported	be6f65358646	access_pidfd_pidns() for pid_in_current_pidns(); rcu_read_lock() for guards
+1525	5bff41628710	arm64: traps: release die_lock before oops_exit()	ported	f07da848f2a9	do_exit() for make_task_dead()
+1526	655978fc71fa	net: pass the XDP action to generic_xdp_tx() for tracing	ported	ce23a100812a	callers in dev.c, filter.c, devmap.c
+1527	67b0cca9ba88	net: validate xmit skbs in generic_xdp_tx()	ported	02330e156daf	validate_xmit_skb_list() without qdisc_pkt_len_segs_init()
+1528	6856b42055e0	bpf: Align lpm_trie map values to 8 bytes	ported	923b13a31418	kmalloc'd nodes keep rcu_head: data[] at 36; charge uses the value offset; min_t()
+1529	775abaa42585	mm: do not call vm_ops->access with FOLL_ANON	n/a	-	no FOLL_ANON in this tree
+1530	82e89a32c974	bpf: Put the line info back when the JIT falls back after blinding	ported	c5d195150bd4	4.9 bpf_jit_blind_constants() without env
+1531	84e9490f10e8	crypto: drbg - Don't use uninitialized stack data	ported	24605217ad53	buffer is 'entropy' in drbg_seed()
+1532	89c272030b67	perf/core: Fix stuck rotate_disable on fork() inheritance error	ported	da47e45fae61	flexible_groups list loop
+1533	8d4eb7c1da6a	mm/maccess: check nmi_uaccess_okay() in user nofault helpers	n/a	-	no nmi_uaccess_okay() in 4.9 (no x86 user nofault helpers here; arm64 has no such check)
+1534	924fae742c42	proc: sysctl: don't stop readdir at an entry that is being unregistered	ported	3c8b05b26e37	checks proc_sys_make_inode()'s ERR_PTR(-ENOENT)
+1535	97d3a5d19de6	bpf: Dump programs that have more than 524288 insns	ported	647a8ca6cd0e	kvmalloc()+memcpy() for kvmemdup()
+1536	992210b600d2	HID: playstation: Cancel DualSense output worker on create failure	ported	b412b6e49d44	needs 182934a1e93b, ported with it
+1537	a6beb9999c18	pppox: drop queued packets on channel handoff	n/a	-	code present (cause 92c1bf630abf ported), skipped: it speeds up a server's PPP session setup rate
+1538	a734341a64d3	mm/mremap: respect guard gaps on in-place expansion	ported	4ec809bcf749	next VMA through vma->vm_next
+1539	bfcc58e1cca7	mm/backing-dev: pass "%s" format string to device_create() in bdi_register_va()	n/a	-	4.9 passes fmt and args to device_create_vargs(): the name is formatted once
+1540	c299c09343cf	pid: use READ_ONCE() and WRITE_ONCE() for pid_namespace::pid_allocated	ported	caf27dad0c04	counter is nr_hashed
+1541	c8549cfcce5d	reboot: validate reboot CPU against the possible mask	ported	df5cf1e1cb5d	reboot= option only (no reboot sysfs in 4.9)
+1542	cdc0da3d282e	net: xdp: fix generic XDP on skbs without an Ethernet header	ported	13b41ef24184	attach check in dev_change_xdp_fd()
+1543	d8c41f8aceb7	tcp: limit tcp_min_snd_mss to 65495	ported	3e8269d19580	sysctl limit only (ip-sysctl.txt not updated)
+1544	e84bb99b8176	tcp: fix IPv4/IPv6 type confusion on receive	ported	67a91e15d406	early demux in tcp_ipv4.c/tcp_ipv6.c
+1545	ef43ebf3c938	cpufreq: schedutil: Skip busy-CPU hold when NOHZ is inactive	ported	585d732dc4da	adds tick_nohz_is_active()
+1546	5ed57ab9b76c	crypto: af_alg - wake up waiters on zero-length final message	n/a	-	no CONFIG_CRYPTO_USER_API_* (af_alg) in this build
+1547	f984d2536148	net/x25: don't call lock_sock() from softirq in x25_kill_by_neigh()	n/a	-	no CONFIG_X25 in this build
+1548	182934a1e93b	HID: playstation: stop DualSense output work on remove.	ported	188d6016f5fd	prerequisite of 992210b600d2
+1549	d36794e01533	nospec: hide the resulting array index mask from the compiler too	ported	a34374d7b276	applied as is
+1550	131d86d09b60	kbuild: Makefile.lib: fix offsets generation with debug info	ported	5e13520e14b2	applied as is
+1551	b8aedefa151e	Revert "usb: pci-quirks: always assert xHCI OS ownership"	ported	40a9a73bd84d	applied as is
+1552	b325eb23b007	HID: debug: Hold driver_input_lock while dumping raw report descriptor	ported	b333c87c93f8	applied as is
+1553	a50bdbf6fcab	Bluetooth: L2CAP: Don't lower the MPS of a credit based channel	ported	07883b37237d	applied as is
+1554	62be324b54e4	sched/psi: don't drop the last byte of a trigger write	ported	b83acede2e72	applied as is
+1555	1963ac21c7c2	bpf, arm64: Measure backward branches from the branch itself	n/a	-	needs offsets that count the prologue; this JIT sizes the body first, so backward branches went wrong and the phones panicked at boot (reverted)
