@@ -2984,6 +2984,34 @@ static bool access_pidfd_pidns(struct pid *pid)
 	return true;
 }
 
+/**
+ * may_kill_task - check whether current may send SIGKILL to a process
+ * @p: a task of that process
+ *
+ * This makes the checks that pidfd_send_signal() makes for a SIGKILL to the
+ * process, and sends nothing. It is for a caller that acts on a process in a
+ * way that is left to those who may kill it.
+ *
+ * Return: 0 if current may send the signal, else the error that
+ * pidfd_send_signal() returns.
+ */
+int may_kill_task(struct task_struct *p)
+{
+	struct pid *pid;
+	int ret;
+
+	rcu_read_lock();
+	pid = task_tgid(p);
+	if (!pid)
+		ret = -ESRCH;
+	else if (!access_pidfd_pidns(pid))
+		ret = -EINVAL;
+	else
+		ret = check_kill_permission(SIGKILL, SEND_SIG_NOINFO, p);
+	rcu_read_unlock();
+	return ret;
+}
+
 static struct pid *pidfd_to_pid(const struct file *file)
 {
 	if (file->f_op == &pidfd_fops)
