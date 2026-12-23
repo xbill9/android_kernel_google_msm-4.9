@@ -1047,6 +1047,14 @@ unsigned long tick_nohz_get_idle_calls(void)
 	return ts->idle_calls;
 }
 
+/**
+ * tick_nohz_is_active - whether the tick can be stopped on idle (NOHZ active)
+ */
+bool tick_nohz_is_active(void)
+{
+	return tick_nohz_active;
+}
+
 static void tick_nohz_account_idle_ticks(struct tick_sched *ts)
 {
 #ifndef CONFIG_VIRT_CPU_ACCOUNTING_NATIVE
