@@ -32,7 +32,7 @@ at the top of the repository (it sets up `sargo-install`, the same as `sargo ins
 | `sargo.sh` | the `sargo` command; `sargo install` runs `phone-install-24.sh`, `sargo test` runs `sargo-test.sh` |
 | `phones.conf` | the phones the test runs on at once, and which checks each runs (one on this machine, the others on SSH hosts) |
 | `sargo-lock.sh` | lets one `sargo` command run at a time (they share the tree and the phone) |
-| `kbuild.sh` | builds the kernel outside the platform build, with the tree's prebuilts and the ROM's kernel config (used by `sargo test`) |
+| `kbuild.sh` | `--rom`: the one kernel build, in the ROM's own `KERNEL_OBJ`; `sargo test` tests it and the ROM packages it. With targets instead: compile check of single files |
 | `update-forks.sh` | reports how far each fork is behind upstream; `--apply` rebases and pushes (used by `sargo update`) |
 | `local_manifest-sargo.xml` | the local manifest (below) |
 | `setup-24.sh`, `fetch-clang-24.sh` | first-time tree setup on a build machine |
@@ -162,6 +162,10 @@ the host compiler.
 `m bacon -j$(nproc)`. Soong analysis needs a lot of memory: on the i7-3770 with 31 GB RAM,
 `soong_build` held 31 GB resident with 44 GB of swap in use at the peak, so that machine has
 79 GB of swap. An incremental build after a sync took 43 min on 2026-11-15.
+
+The kernel is built once, by `kbuild.sh --rom`, before `m bacon` and in the directory the platform
+build uses. kbuild compares saved command lines, so the paths, build user and host must be the ones
+the platform build passes; `sargo update` prints a note when the ROM build relinked the kernel.
 
 ## Gotchas
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Test this kernel on the Pixel 3a phones in phones.conf without flashing anything: build HEAD
-# (kbuild.sh), put it in each phone's own boot image, RAM-boot it (fastboot boot), run that
+# (kbuild.sh --rom: the same build the ROM ships), put it in each phone's own boot image, RAM-boot it (fastboot boot), run that
 # phone's share of the checks, reboot it to its installed kernel, print one report.
 # The phones run at the same time; a phone on another machine is reached over SSH (adb through
 # a tunnel, fastboot on that machine). A panic (kernel.panic=5) or a hang reboots the installed
@@ -20,11 +20,10 @@ set -u
 L24=$(dirname "$(readlink -f "$0")")
 BT=$L24/boot-test
 SRC=$(cd "$L24/../.." && pwd)
-KOUT=${KOUT:-/android/sargo-bpf-test/kout}
-export KOUT
 CTS_MODS=${CTS_MODS-CtsNetTestCases}
 UNIT="qmaptest xdptest ringbuftest rawtptest clone3test clone3test32 atomictest udp0test fsveritytest uffdtest mreleasetest membarriertest madvisetest tuntest binderfreezetest"
 TREE=${LINEAGE_TREE:-$HOME/android/lineage-24.0}
+export KOUT=${KOUT:-$TREE/out/target/product/sargo/obj/KERNEL_OBJ}   # the ROM's kernel build
 KT_STRIP=$TREE/prebuilts/clang/kernel/linux-x86/clang-r416183b/bin/llvm-strip  # the kernel build's clang
 PUSH=; BUILD=1; CHILD=; HOST=local; ONLY=unit,smoke,hw,vts,cts; LOCAL=
 for a in "$@"; do case $a in
@@ -205,9 +204,10 @@ if [ -n "$BUILD" ] && [ -n "$(git -C "$SRC" status --porcelain -- ':(top)' ':(to
 fi
 if [ -n "$BUILD" ]; then
   echo "building $(git -C "$SRC" log -1 --format='%h %s' | cut -c1-70)"
-  # The modules too: a change to a structure the module ABI covers (mm_struct in 5f5acb1b48ca)
-  # makes the installed wlan.ko fail "disagrees about version of symbol module_layout".
-  bash "$L24/kbuild.sh" Image.lz4 modules > "$KOUT.log" 2>&1 || { tail -20 "$KOUT.log"; echo "FAIL: kernel build (log: $KOUT.log)"; exit 1; }
+  # It builds the modules too: a change to a structure the module ABI covers (mm_struct in
+  # 5f5acb1b48ca) makes the installed wlan.ko fail "disagrees about version of symbol module_layout".
+  KLOG=$HOME/sargo-bpf-test/logs/kernel-build.log
+  bash "$L24/kbuild.sh" --rom > "$KLOG" 2>&1 || { tail -20 "$KLOG"; echo "FAIL: kernel build (log: $KLOG)"; exit 1; }
   WANT=$(cat "$KOUT/include/config/kernel.release")
 fi
 PH=$(grep -vE '^\s*(#|$)' "$L24/phones.conf" 2>/dev/null || echo "local unit,smoke,hw,vts,cts")

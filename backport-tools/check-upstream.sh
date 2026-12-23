@@ -9,20 +9,23 @@
 #   --write   also replace missing-fixes.tsv with this run's full table: run it after deciding
 #             on the listed fixes, so the next run lists only newer ones
 # Record each decision (ported, n/a, skipped) in fixes-done.tsv, so it is not listed again.
-# UPSTREAM_GIT (default ~/sargo-bpf-test/linux-upstream.git) is the mainline clone; KOUT (default
-# the `sargo test` build, /android/sargo-bpf-test/kout) tells built code from unbuilt.
+# UPSTREAM_GIT (default ~/sargo-bpf-test/linux-upstream.git) is the mainline clone; the ROM's
+# KERNEL_OBJ (BUILT) tells built code from unbuilt; KOUT (default /android/sargo-bpf-test/kout) is
+# where the changed files are compiled.
 set -e
 UP=${UPSTREAM_GIT:-$HOME/sargo-bpf-test/linux-upstream.git}
 BT=$(cd "$(dirname "$0")" && pwd)
 TREE=$(dirname "$BT")
 KOUT=${KOUT:-/android/sargo-bpf-test/kout}
+BUILT=${BUILT:-$HOME/android/lineage-24.0/out/target/product/sargo/obj/KERNEL_OBJ}
+[ -f "$BUILT/vmlinux" ] || { echo "no kernel build in $BUILT; run kbuild.sh --rom first"; exit 1; }
 APPLY=; WRITE=
 for a in "$@"; do case $a in --apply) APPLY=1 ;; --write) WRITE=1 ;; *) sed -n '2,10p' "$0"; exit 1 ;; esac; done
 NEW=$(mktemp); TODO=$(mktemp); trap 'rm -f $NEW $NEW.build $NEW.reverted $TODO' EXIT
 
 git -C "$UP" fetch -q origin '+refs/heads/master:refs/heads/master'
 echo "mainline $(git -C "$UP" log -1 --format='%h %cd' --date=short master), tree $(git -C "$TREE" rev-parse --short=12 HEAD)"
-APPLY=backport python3 "$BT/missing_fixes.py" "$UP" "$TREE" "$KOUT" > "$NEW"
+APPLY=backport python3 "$BT/missing_fixes.py" "$UP" "$TREE" "$BUILT" > "$NEW"
 
 python3 - "$BT/missing-fixes.tsv" "$NEW" "$BT/fixes-done.tsv" "$TODO" <<'EOF'
 import csv, sys
@@ -61,7 +64,7 @@ if [ -n "$APPLY" ]; then
       # Compile the files it changed that the phone builds; a fix that does not build is
       # dropped and listed for a hand merge (2026-11-19: one cost a whole ROM build).
       objs=$(git -C "$TREE" diff --name-only HEAD~1 HEAD -- '*.c' | sed 's/\.c$/.o/' \
-        | while read -r o; do [ -e "$KOUT/$o" ] && echo "$o"; done)
+        | while read -r o; do [ -e "$BUILT/$o" ] && echo "$o"; done)
       if [ -n "$objs" ] && ! KOUT=$KOUT bash "$BT/lineage-24.0/kbuild.sh" $objs > "$NEW.build" 2>&1; then
         grep -m3 'error:' "$NEW.build" | sed 's/^/    /'
         git -C "$TREE" reset -q --hard HEAD~1; hand="$hand $h(does-not-build)"

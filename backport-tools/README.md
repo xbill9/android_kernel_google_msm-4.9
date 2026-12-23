@@ -37,8 +37,8 @@ in git history before that date.
 
 Columns of its rows:
 
-- `class`: what the fix touches. `built` is a `.c` file with an object in the test build
-  (`/android/sargo-bpf-test/kout`); then `header`, `unbuilt`, `absent`, `tools`, `other-arch`.
+- `class`: what the fix touches. `built` is a `.c` file with an object in the ROM's kernel
+  build (`KERNEL_OBJ`); then `header`, `unbuilt`, `absent`, `tools`, `other-arch`.
   Only `built` and `header` rows matter for this phone.
 - `target_origin`: `backport` if the fixed commit came in with the backport, `base` if it was in
   LineageOS already. `-via-missing`: the row fixes another missing fix.

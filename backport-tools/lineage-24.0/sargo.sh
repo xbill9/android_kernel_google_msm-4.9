@@ -10,7 +10,7 @@
 #                    kernel changed since the last release
 #   sargo install    install the newest release on the phone (args: --all | tested | rom.zip [gapps.zip])
 #   sargo test       test this kernel tree on the phone without building the ROM (a kernel change
-#                    in progress; builds the kernel alone, about 35 minutes)
+#                    in progress). The ROM then ships this same kernel build
 #
 # SARGO_SKIP_HOSTS="gpu" keeps the test and the install off those machines' phones; their checks
 # run on this machine's phone instead.
@@ -68,12 +68,8 @@ if [ -n "$behind" ]; then
   repo sync -c --force-sync $behind
 fi
 # The ROM builds this tree's HEAD, including fixes not pushed yet; they are pushed only on PASS.
-# It checks out the newest commit that changed the kernel source, not HEAD: the version string
-# carries the commit id, and a new id alone relinks the whole kernel (full LTO, 25-85 minutes),
-# though commits to backport-tools (test results, the fix table) change nothing in it.
+# KC is the commit kbuild.sh --rom builds: the newest one that changed the kernel source.
 KC=$(git -C "$SRC" log -1 --format=%H HEAD -- . ':(exclude)backport-tools')
-git -C "$T/kernel/google/msm-4.9" fetch -q --depth=1 "file://$SRC" "$KC"
-git -C "$T/kernel/google/msm-4.9" checkout -q "$KC"
 echo "kernel: $(git -C "$SRC" log -1 --format='%h %s' "$KC" | cut -c1-80)"
 # What this build is made of: the kernel source (without backport-tools, whose commits, such as
 # the test result each run pushes, change nothing in the ROM) and every project's revision.
@@ -83,16 +79,25 @@ if [ -n "$IFCHANGED" ] && [ "$STATE" = "$(cat "$STATE_FILE" 2>/dev/null)" ]; the
   step "done: nothing changed since the last release ($STATE)"; exit 0
 fi
 
+# The kernel first and by itself: its LTO link and the Java compilers do not fit in memory together
+# (2026-12-15: 84 minutes for a link that takes 15 alone). The ROM build then only packages it.
+KLOG=~/sargo-bpf-test/logs/kernel-build.log
+step "2/6 build the kernel (log: $KLOG)"
+bash "$HERE/kbuild.sh" --rom > "$KLOG" 2>&1 || { tail -20 "$KLOG"; stop "kernel build failed (log: $KLOG)"; }
+KSUM=$(sha256sum < "$OUT/obj/KERNEL_OBJ/arch/arm64/boot/Image.lz4")
+
 step "2/6 build the ROM (log: $LOG)"
 ( set +eu +o pipefail
   source build/envsetup.sh
   lunch lineage_sargo cp2a userdebug && m bacon -j"$(nproc)" ) > "$LOG" 2>&1
 grep -q '#### build completed successfully' "$LOG" || { tail -30 "$LOG"; stop "ROM build failed (log: $LOG)"; }
 [ "$(git -C "$T/kernel/google/msm-4.9" rev-parse HEAD)" = "$KC" ] || stop "the ROM's kernel checkout moved during the build"
+[ "$(sha256sum < "$OUT/obj/KERNEL_OBJ/arch/arm64/boot/Image.lz4")" = "$KSUM" ] \
+  || echo "note: the ROM build relinked the kernel; its settings and kbuild.sh's differ (compare the .cmd files)"
 
 step "3/6 test the ROM's kernel on the phone"
 [ "$(adb devices | grep -c 'device$')" = 1 ] || stop "no phone on adb: the ROM is built ($OUT) but not tested, so not published"
-KOUT=$OUT/obj/KERNEL_OBJ bash "$HERE/sargo-test.sh" --no-build --push \
+bash "$HERE/sargo-test.sh" --no-build --push \
   || stop "the test failed (report above); nothing pushed or published"
 R=$(tail -1 "$HERE/boot-test/results.tsv")
 
