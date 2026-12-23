@@ -713,6 +713,9 @@ static bool proc_sys_fill_cache(struct file *file,
 			if (IS_ERR(inode)) {
 				d_lookup_done(child);
 				dput(child);
+				/* skip an entry whose table is being unregistered */
+				if (inode == ERR_PTR(-ENOENT))
+					return true;
 				return false;
 			}
 			d_set_d_op(child, &proc_sys_dentry_operations);
