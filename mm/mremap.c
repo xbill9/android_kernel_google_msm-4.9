@@ -456,6 +456,11 @@ static struct vm_area_struct *vma_to_resize(unsigned long addr,
 	if (vma->vm_flags & (VM_DONTEXPAND | VM_PFNMAP))
 		return ERR_PTR(-EFAULT);
 
+	/* The expanded range must obey the same offset limits as mmap(). */
+	if (vma->vm_file &&
+	    !file_mmap_ok(vma->vm_file, file_inode(vma->vm_file), pgoff, new_len))
+		return ERR_PTR(-EINVAL);
+
 	if (vma->vm_flags & VM_LOCKED) {
 		unsigned long locked, lock_limit;
 		locked = mm->locked_vm << PAGE_SHIFT;
