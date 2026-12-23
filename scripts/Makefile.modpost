@@ -97,6 +97,8 @@ cmd_cc_lto_link_modules =						\
 
 $(modules:.ko=$(modpost-ext).o): %$(modpost-ext).o: %.o FORCE
 	$(call if_changed,cc_lto_link_modules)
+
+targets += $(modules:.ko=$(modpost-ext).o)
 endif
 
 # We can go over command line length here, so be careful.
@@ -129,7 +131,7 @@ quiet_cmd_cc_o_c = CC      $@
 $(modules:.ko=.mod.o): %.mod.o: %$(modpost-ext).mod.c FORCE
 	$(call if_changed_dep,cc_o_c)
 
-targets += $(modules:.ko=$(modpost-ext).mod.o)
+targets += $(modules:.ko=.mod.o)
 
 ARCH_POSTLINK := $(wildcard $(srctree)/arch/$(SRCARCH)/Makefile.postlink)
 
