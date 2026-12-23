@@ -1,7 +1,7 @@
 #!/bin/bash
 # LineageOS 24.0 for sargo on a fresh Ubuntu 24.04 EC2 instance: build packages, repo, a depth-1
-# sync with local_manifest-sargo.xml, then `m bacon` at full parallelism. Run it in tmux; it logs
-# to ~/build.log. Rerunning it skips finished steps (repo init, packages) and resumes the build.
+# sync with local_manifest-sargo.xml, patches.sh, then `m bacon` at full parallelism. Run it in tmux; it logs
+# to ~/build.log. Needs local_manifest-sargo.xml, patches.sh and patches/ in the home directory. Rerunning it skips finished steps (repo init, packages) and resumes the build.
 # Unlike setup-24.sh, repo fetches the platform clang itself
 # instead of fetch-clang-24.sh's sparse checkout, so the clang remove-project line is dropped.
 set -u
@@ -45,6 +45,7 @@ if [ ! -f .sync-done ]; then
     sleep 60
   done
   [ $rc -eq 0 ] || exit 1
+  TREE=$T bash ~/patches.sh apply || exit 1
   touch .sync-done
   du -sh .repo; du -sh --exclude=.repo .
 fi

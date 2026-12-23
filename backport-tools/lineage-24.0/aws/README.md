@@ -15,7 +15,8 @@ c7a.48xlarge (192 vCPU, 384 GiB, us-east-1, on-demand $9.85/h) and the home mach
 1. Launch: Ubuntu 24.04, 1000 GB gp3 (16000 IOPS, 1000 MB/s), SSH from the home IP only.
 2. **Before the first build**, trim the platform clang to the versions the device uses (see
    "Trim before building"). Doing it afterwards forces a near-full rebuild.
-3. `ec2-build.sh` until `m bacon` produces the zip. Fix port errors on the instance, carry the
+3. Copy `ec2-build.sh`, `local_manifest-sargo.xml`, `patches.sh` and `patches/` to the instance's
+   home directory. `ec2-build.sh` until `m bacon` produces the zip. Fix port errors on the instance, carry the
    commits home as patches, push.
 4. Point the instance's repos at the pushed commits (`git reset --hard FETCH_HEAD` when the tree
    hashes match), so the copy matches GitHub.

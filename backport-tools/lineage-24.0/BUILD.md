@@ -2,10 +2,9 @@
 
 Everything a build needs is on GitHub: this repository (the kernel, these
 scripts and the local manifest), LineageOS `lineage-24.0`, AOSP
-`android-17.0.0_r1`, and the xbill9 forks listed in `../../GIT-WORKFLOW.md`.
-Every project in `local_manifest-sargo.xml` is on a `lineage-24.0` branch, or
-`main` for the kernel and `vendor/apn`. A new machine needs the packages below,
-a GitHub login, and the steps in order.
+`android-17.0.0_r1`, and our own changes to them (`../../GIT-WORKFLOW.md`).
+`local_manifest-sargo.xml` adds the kernel, two forks and the projects LineageOS 24.0
+dropped; everything else of ours is a patch in `patches/`.
 
 ---
 
@@ -72,7 +71,7 @@ bash ~/android_kernel_google_msm-4.9/backport-tools/lineage-24.0/setup-24.sh
 
 `setup-24.sh` runs `repo init` for LineageOS `lineage-24.0` at depth 1, copies
 `local_manifest-sargo.xml` to `.repo/local_manifests/sargo.xml`, syncs with up
-to five tries, then runs `fetch-clang-24.sh`. That script trims
+to five tries, applies `patches/`, then runs `fetch-clang-24.sh`. That script trims
 `prebuilts/clang/host/linux-x86` by sparse checkout to the versions the build
 uses (7.4 GB on disk), one directory at a time with retries.
 
@@ -91,8 +90,8 @@ setsid nohup sargo update > ~/sargo-bpf-test/logs/sargo-update-$(date +%Y%m%d-%H
 
 1. Pulls this repository, commits the upstream kernel fixes that apply as is
    (`backport-tools/check-upstream.sh --apply`), copies the local manifest into
-   the tree, runs `repo sync`, rebases any fork that is behind upstream and
-   pushes it (it stops on a conflict), and puts this repository's kernel commit
+   the tree, runs `repo sync`, applies `patches/` (it stops if one does not
+   apply), and puts this repository's kernel commit
    into the tree's `kernel/google/msm-4.9`.
 2. `kbuild.sh --rom` builds the kernel in the ROM's `KERNEL_OBJ`, then
    `sargo-test.sh` tests it on every phone in `phones.conf` at once: RAM-boots it inside each phone's own boot image (nothing flashed),
@@ -156,12 +155,12 @@ Before leaving the old machine, check that nothing exists only there:
 
 ```
 cd ~/android/lineage-24.0 && repo status                        # local edits anywhere in the tree
-bash ~/android_kernel_google_msm-4.9/backport-tools/lineage-24.0/update-forks.sh
+bash ~/android_kernel_google_msm-4.9/backport-tools/lineage-24.0/patches.sh check   # Android changes not saved as patches
 git -C ~/android_kernel_google_msm-4.9 status -sb                # this repository: committed and pushed
 ```
 
 `repo status` should list only the three `PLACEHOLDER` files under
-`prebuilts/clang/host/linux-x86`. Each fork must show its own commits pushed
+`prebuilts/clang/host/linux-x86`. The two forks must show their commits pushed
 (`GIT-WORKFLOW.md`, Step 4).
 
 What lives outside GitHub, in `~/sargo-bpf-test`:
@@ -193,5 +192,4 @@ instance. The first `m bacon` afterwards should do little or nothing.
 The build reads `.repo/local_manifests/sargo.xml`; the source of truth is
 `local_manifest-sargo.xml` in this repository. `sargo update` copies one over the
 other on every run, so edit the one in this repository, commit and push. When a
-project changes source (LineageOS to a fork), the next sync needs
-`repo sync -c --force-sync <path>` once.
+project changes source, `sargo update` runs the `--force-sync` it needs.

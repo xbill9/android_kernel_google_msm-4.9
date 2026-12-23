@@ -19,8 +19,8 @@ ping google.com: 3 received (IPv4 through clatd, v4-rmnet_data3 192.0.0.4); IPv6
 |---|---|---|
 | VoLTE key for Fi in `fi_us.pb` | `xbill9/proprietary_vendor_google_sargo` | `84e78b4` |
 | `close_range` syscall | `xbill9/android_kernel_google_msm-4.9` | `5b86ef09ed48` |
-| Fi `h2g2` APN for 310260 | `xbill9/android_vendor_apn` | `6acda79` |
-| Mobile data on by default | `xbill9/android_vendor_lineage` | `fe3f792` |
+| Fi `h2g2` APN for 310260 | `patches/vendor/apn` | |
+| Mobile data on by default | `patches/vendor/lineage` | |
 
 Symptoms on sargo before the fixes: the phone registers on 310260 LTE at boot,
 loses registration a few seconds later, then searches and is denied by 311480
@@ -142,7 +142,7 @@ connection after attach is IMS, requested by `com.qualcomm.qti.cne`. When cne
 dropped the request about one second later, Android tore the connection down
 (`onTearDown: reason=CONNECTIVITY_SERVICE_UNWANTED`), the last connection on
 LTE was gone, and registration was lost three seconds later. Changed to `true`
-in the `xbill9/android_vendor_lineage` fork. A device tree cannot override it:
+by `patches/vendor/lineage`. A device tree cannot override it:
 the build rejects two different values for one property, and the product
 partition, where Lineage sets it, is loaded last.
 
@@ -154,8 +154,8 @@ partition, where Lineage sets it, is loaded last.
 `/product/etc/CarrierSettings`), so the Lineage APN list
 (`vendor/apn/upstream/apns-conf.xml`) is all a ROM has. It has `h2g2` only for
 310240 with a GID match, so a Fi SIM on 310260 fell back to T-Mobile's
-`fast.t-mobile.com`. Added to `vendor/apn/US.xml` in the
-`xbill9/android_vendor_apn` fork (branch `main`):
+`fast.t-mobile.com`. Added to `vendor/apn/US.xml` by
+`patches/vendor/apn`:
 
 ```
 <apn mcc="310" mnc="260" carrier="Google Fi" apn="h2g2" authtype="3"

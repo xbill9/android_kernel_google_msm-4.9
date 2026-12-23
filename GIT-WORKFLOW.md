@@ -8,86 +8,50 @@ machine from scratch: `backport-tools/lineage-24.0/BUILD.md`.
 
 ---
 
-#### Which folders you can push to
+#### Where a change goes
 
-The xbill9 forks, listed as `<project name="xbill9/...">` lines in
-`backport-tools/lineage-24.0/local_manifest-sargo.xml`:
+| Folder | Where the change is kept |
+|---|---|
+| `kernel/google/msm-4.9` | this repository, branch `main` (Step 3) |
+| `device/google/bonito` | fork `xbill9/android_device_google_bonito`, branch `lineage-24.0` (Step 1) |
+| `vendor/google/sargo` | fork `xbill9/proprietary_vendor_google_sargo`, branch `lineage-24.0` (Step 1) |
+| any other folder | a patch in `backport-tools/lineage-24.0/patches/<folder>/` (Step 2) |
 
-| Folder | Fork | Branch |
-|---|---|---|
-| `device/google/bonito` | `xbill9/android_device_google_bonito` | `lineage-24.0` |
-| `vendor/google/sargo` | `xbill9/proprietary_vendor_google_sargo` | `lineage-24.0` |
-| `vendor/google/bonito` | `xbill9/proprietary_vendor_google_bonito` | `lineage-24.0` |
-| `kernel/google/msm-4.9` | `xbill9/android_kernel_google_msm-4.9` (this repository) | `main` |
-| `hardware/qcom/sdm845/display` | `xbill9/android_hardware_qcom_sdm845_display` | `lineage-24.0` |
-| `hardware/qcom/audio` | `xbill9/android_hardware_qcom_audio` | `lineage-24.0` |
-| `hardware/qcom/sdm845/gps` | `xbill9/android_hardware_qcom_sdm845_gps` | `lineage-24.0` |
-| `device/google/sargo` | `xbill9/android_device_google_sargo` | `lineage-24.0` |
-| `prebuilts/gcc/linux-x86/aarch64/aarch64-linux-android-4.9` | `xbill9/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9` | `lineage-24.0` |
-| `prebuilts/gcc/linux-x86/arm/arm-linux-androideabi-4.9` | `xbill9/android_prebuilts_gcc_linux-x86_arm_arm-linux-androideabi-4.9` | `lineage-24.0` |
-| `system/core` | `xbill9/android_system_core` | `lineage-24.0` |
-| `system/vold` | `xbill9/android_system_vold` | `lineage-24.0` |
-| `packages/modules/Connectivity` | `xbill9/android_packages_modules_Connectivity` | `lineage-24.0` |
-| `vendor/apn` | `xbill9/android_vendor_apn` | `main` |
-| `vendor/lineage` | `xbill9/android_vendor_lineage` | `lineage-24.0` |
-
-`xbill9/android_system_bpf` and `xbill9/android_system_zygote` are archived:
-the build after 2026-11-09 uses LineageOS `system/bpf` and AOSP `system/zygote`
-again (the kernel has BPF ring buffers and capabilities 38-40).
-
-Every other folder belongs to LineageOS or AOSP. Edits there are lost at the
-next `repo sync`; to change one, fork it first (see below).
+`sargo update` applies the patches after each `repo sync`. It stops before the
+sync if a patched folder has work that is not saved as a patch.
 
 ---
 
 #### Step 1 — Change a file in a fork
 
 `repo sync` leaves each folder on a detached commit, so start a branch at the
-fork's tip. The remote is named `github`. Example for `vendor/apn`:
+fork's tip:
 
 ```
-cd /android/lineage-24.0/vendor/apn
-git remote -v                          # should show github https://github.com/xbill9/...
-git fetch github main
-git checkout -B main github/main       # branch = the fork's branch from the table
+cd /android/lineage-24.0/device/google/bonito
+git fetch github lineage-24.0
+git checkout -B lineage-24.0 github/lineage-24.0
 # edit files
-git add US.xml
-git commit -m "US: what changed and why"
-git push github HEAD:main
+git commit -am "bonito: what changed and why"
+git push github HEAD:lineage-24.0
 ```
-
-If `git remote -v` shows LineageOS instead of xbill9, the folder still comes
-from upstream: the manifest has no fork for it yet, or the tree has not been
-synced since the fork was added.
 
 ---
 
-#### Step 2 — Fork a folder that has no fork yet
+#### Step 2 — Change a file in any other folder
+
+Commit it in the folder, then save the folder's commits as patches:
 
 ```
-gh repo fork LineageOS/android_vendor_apn --clone=false
+cd /android/lineage-24.0/vendor/apn
+# edit files
+git commit -am "US: what changed and why"
+bash /android/android_kernel_google_msm-4.9/backport-tools/lineage-24.0/patches.sh save vendor/apn
 ```
 
-Add a pair of lines to `backport-tools/lineage-24.0/local_manifest-sargo.xml`:
-
-```
-<remove-project name="LineageOS/android_vendor_apn" />
-<project name="xbill9/android_vendor_apn" path="vendor/apn" remote="github" revision="main" />
-```
-
-Use the upstream branch for `revision` (`gh api repos/LineageOS/<name> --jq .default_branch`
-or the `revision` in `.repo/manifests/snippets/lineage.xml`). Commit and push the
-manifest in this repository (Step 3), then switch the folder over:
-
-```
-cp backport-tools/lineage-24.0/local_manifest-sargo.xml \
-   /android/lineage-24.0/.repo/local_manifests/sargo.xml
-cd /android/lineage-24.0 && repo sync --force-sync vendor/apn
-```
-
-The first sync after a folder changes source needs `--force-sync`; repo replaces
-the folder's git metadata, so commit or push anything in it beforehand. Then
-make the change as in Step 1.
+Then commit the patch files in this repository (Step 3). In a folder that has no
+patches yet, save before the next `repo sync`: until then the sync discards the
+commit without asking.
 
 ---
 
@@ -122,20 +86,21 @@ git -C <folder> status -sb                  # one repository: uncommitted work, 
 
 ---
 
-#### Step 5 — Keep the forks current with upstream
+#### Step 5 — When a patch no longer applies
+
+`sargo update` stops and names the folder, which it leaves at the LineageOS commit:
 
 ```
-bash backport-tools/lineage-24.0/update-forks.sh            # how far each fork is behind
-bash backport-tools/lineage-24.0/update-forks.sh --apply    # replay fork commits on upstream, push
+cd /android/lineage-24.0/<folder>
+git am -3 /android/android_kernel_google_msm-4.9/backport-tools/lineage-24.0/patches/<folder>/*.patch
+# fix the conflict, git add, git am --continue (git am --skip if LineageOS has the change now)
+bash /android/android_kernel_google_msm-4.9/backport-tools/lineage-24.0/patches.sh save <folder>
 ```
-
-`sargo update` runs the report and rebases a fork that is behind (`--apply`); it stops only
-on a conflict.
 
 ---
 
 #### 🔎 Tip: commit messages
 
 Say what changed and why in the first line, prefixed with the area
-(`telephony:`, `US:`, `bonito:`). Fork commits are replayed onto upstream by
-`update-forks.sh --apply`, so small single-purpose commits rebase most cleanly.
+(`telephony:`, `US:`, `bonito:`). Each commit becomes one patch file, so small
+single-purpose commits are the easiest to carry.

@@ -1,7 +1,7 @@
 #!/bin/bash
 # LineageOS 24.0 for the Pixel 3a (sargo): one command. Installed as ~/bin/sargo.
 #
-#   sargo update     pull LineageOS (and rebase the forks), commit the upstream kernel fixes that
+#   sargo update     pull LineageOS, apply patches/ to it, commit the upstream kernel fixes that
 #                    apply as is, build the kernel and test it on the phones (RAM boot: nothing
 #                    is flashed; skipped when this same image has passed). On PASS: push the
 #                    kernel, build the ROM with it, boot that on this machine's phone, publish it
@@ -42,14 +42,15 @@ stop() { echo; echo "== STOPPED: $*"; exit 1; }
 . "$HERE/sargo-lock.sh"; sargo_lock "sargo update"
 export SARGO_LOCK_OWNER=$$   # the test below runs under this lock
 
-step "1/6 pull: kernel tree, upstream kernel fixes, LineageOS, forks"
+step "1/6 pull: kernel tree, upstream kernel fixes, LineageOS; apply our patches"
 git -C "$SRC" pull -q --ff-only || stop "this kernel tree and GitHub main have diverged; merge them first"
 bash "$SRC/backport-tools/check-upstream.sh" --apply
+bash "$HERE/patches.sh" check || stop "repo sync would discard the work above"
 cp "$HERE/local_manifest-sargo.xml" "$T/.repo/local_manifests/sargo.xml"
 cd "$T"
-# A project the local manifest moves to another repository (art to xbill9/android_art on
-# 2026-11-26) needs --force-sync once: repo will not swap a checked-out project's git dir by
-# itself. Do it for those projects only, when they have no local changes or branches to lose.
+# A project the local manifest moves to another repository needs --force-sync once: repo will not
+# swap a checked-out project's git dir by itself. Do it for those projects only, when they have no
+# local changes or branches to lose.
 SYNCLOG=~/sargo-bpf-test/logs/repo-sync.log
 if ! repo sync -c -j8 --no-tags --no-clone-bundle --optimized-fetch 2>&1 | tee "$SYNCLOG"; then
   moved=$(grep -oE 'use `repo sync --force-sync [^`]+`' "$SYNCLOG" | awk '{print $NF}' | tr -d '`' | sort -u)
@@ -62,12 +63,7 @@ if ! repo sync -c -j8 --no-tags --no-clone-bundle --optimized-fetch 2>&1 | tee "
   repo sync -c --force-sync --no-tags --no-clone-bundle $moved || stop "repo sync --force-sync $moved failed (above)"
   repo sync -c -j8 --no-tags --no-clone-bundle --optimized-fetch || stop "repo sync failed (above)"
 fi
-behind=$(bash "$HERE/update-forks.sh" | grep -v ' 0 behind' | cut -d: -f1 || true)
-if [ -n "$behind" ]; then
-  echo "rebasing forks: $behind"
-  bash "$HERE/update-forks.sh" --apply $behind || stop "a fork rebase conflicts (above); resolve it in that fork, push, run sargo update again"
-  repo sync -c --force-sync $behind
-fi
+bash "$HERE/patches.sh" apply || stop "a patch does not apply (above)"
 # The ROM builds this tree's HEAD, including fixes not pushed yet; they are pushed only on PASS.
 # KC is the commit kbuild.sh --rom builds: the newest one that changed the kernel source.
 KC=$(git -C "$SRC" log -1 --format=%H HEAD -- . ':(exclude)backport-tools' ':(exclude,glob)*.md')

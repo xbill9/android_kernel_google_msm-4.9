@@ -13,4 +13,5 @@ for attempt in 1 2 3 4 5; do
   [ "$attempt" = 5 ] && exit 1
   sleep 60
 done
+bash "$HERE/patches.sh" apply
 bash "$HERE/fetch-clang-24.sh"

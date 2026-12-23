@@ -59,7 +59,7 @@ LineageOS lists 4.14 as the minimum for 23.x and 24.0. Each of these stopped ini
   and drops them; 4.9 keeps checking the `nlmsg_*` permissions the policy also grants.
 - The `cpuset_v2_mode` cgroup mount option (4.17, `e1cba4b85daa`, `b8d1b8ee93df`).
 - For 24.0 also: BPF ring buffers (bpfloader), capabilities 38-40 (`zygote_next`), EROFS (the
-  MindTheGapps installer), and the userspace forks in `lineage-24.0/README.md`.
+  MindTheGapps installer), and the userspace patches in `lineage-24.0/README.md`.
 
 ## Known limitations
 
