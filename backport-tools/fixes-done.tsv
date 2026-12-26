@@ -1556,3 +1556,9 @@
 1553	a50bdbf6fcab	Bluetooth: L2CAP: Don't lower the MPS of a credit based channel	ported	07883b37237d	applied as is
 1554	62be324b54e4	sched/psi: don't drop the last byte of a trigger write	ported	b83acede2e72	applied as is
 1555	1963ac21c7c2	bpf, arm64: Measure backward branches from the branch itself	n/a	-	needs offsets that count the prologue; this JIT sizes the body first, so backward branches went wrong and the phones panicked at boot (reverted)
+1556	39512299c085	genirq: Ignore tot_count for handle_percpu_irq() interrupts	n/a	-	no driver built for sargo uses handle_percpu_irq(); /proc/interrupts here reads the per CPU counts, not tot_count
+1557	414d5e62cc15	dm table: don't inherit live table's type for request-based tables	n/a	-	needs a request-based target without devices: dm-mpath is not built, dm-req-crypt always takes a device, the error target is hybrid
+1558	8db547d3ecd3	posix-clock: Initialize cdev state before publishing	n/a	-	the only caller of posix_clock_register() is ptp_clock.c; CONFIG_PTP_1588_CLOCK is not set
+1559	bd97f3b85fea	posix-clock, ptp: Fix lockdep circular locking dependency in posix_clock_register()	n/a	-	4.9 has no PTP virtual clocks; CONFIG_PTP_1588_CLOCK is not set
+1560	ad6a20c6f7bd	PCI: Restore resource when firmware address is outside bridge windows	n/a	-	pcibios_retrieve_fw_addr() returns 0 on arm64, so pci_revert_fw_address() returns before it touches the resource
+1561	29d53b1c820a	nfs: fix cl_acceptor replacement racing the callback reader	n/a	-	CONFIG_NFS_FS is not set
