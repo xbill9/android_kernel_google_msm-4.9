@@ -1562,3 +1562,12 @@
 1559	bd97f3b85fea	posix-clock, ptp: Fix lockdep circular locking dependency in posix_clock_register()	n/a	-	4.9 has no PTP virtual clocks; CONFIG_PTP_1588_CLOCK is not set
 1560	ad6a20c6f7bd	PCI: Restore resource when firmware address is outside bridge windows	n/a	-	pcibios_retrieve_fw_addr() returns 0 on arm64, so pci_revert_fw_address() returns before it touches the resource
 1561	29d53b1c820a	nfs: fix cl_acceptor replacement racing the callback reader	n/a	-	CONFIG_NFS_FS is not set
+1562	4c9dc6e8b04f	f2fs: wait for node writeback on the first fsync after a checkpoint	ported	f512123f82f9	applied as is
+1563	9b12299b437e	f2fs: report sub-block project quotas in statfs	ported	2e1159ce2add	hand port
+1564	da0ebebe2b70	f2fs: reject a user area smaller than one segment	ported	f0fdc7d3ff51	hand port
+1565	441baab7f06a	f2fs: fix use-after-free of quota file names on failed remount	ported	cca2b5a1a08a	synchronize_rcu() for kfree_rcu_mightsleep(); also covers the names option parsing changes during a remount
+1566	391f690b9167	f2fs: fix to return -EIO from f2fs_sync_fs() if cp_error is set	ported	0cba8371c4ea	hand port; shutdown code is in f2fs_ioc_shutdown()
+1567	bbec219b4620	serial: core: Shut down a suspended port on removal	ported	cf5dfeaf9035	hand port in uart_remove_one_port()
+1568	8db30c7c072a	usb: gadget: f_fs: fix use-after-free of ffs_dev in ffs_free_inst()	ported	f8a980889d99	same use-after-free in the msm inst_status scheme: ffs_inst_clean() clears the pointer of a mount that still refers to the dev
+1569	1b1833b8f797	f2fs: avoid false corruption report for stale file handles	n/a	-	CONFIG_FHANDLE is not set and nothing built calls fh_to_dentry(): no file handles are opened
+1570	7fd2e263380a	usb: gadget: f_fs: fix use-after-free of ffs_dev in ffs_data_put()	n/a	-	ffs_release_dev() here reads ffs->private_data under ffs_dev_lock already
