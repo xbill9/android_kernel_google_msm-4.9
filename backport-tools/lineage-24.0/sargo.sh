@@ -7,8 +7,9 @@
 #                    kernel, build the ROM with it, boot that on this machine's phone, publish it
 #                    as a GitHub release and install it on every phone in phones.conf (no taps).
 #                    On FAIL it stops there: no ROM build, nothing published or installed.
-#   sargo update --if-changed   the same, but stop after the pull when neither LineageOS nor the
-#                    kernel changed since the last release
+#                    When nothing that goes into the ROM changed since the last release, it stops
+#                    after the pull (3 minutes instead of 1 to 3 hours)
+#   sargo update --force   build and publish even then
 #   sargo install    install the newest release on the phone (args: --all | tested | rom.zip [gapps.zip])
 #   sargo test       test this kernel tree on the phone without building the ROM (a kernel change
 #                    in progress). The ROM then ships this same kernel build
@@ -25,8 +26,8 @@ SRC=$(cd "$HERE/../.." && pwd)
 case ${1:-} in
   install) shift; exec bash "$HERE/phone-install-24.sh" "$@" ;;
   test) shift; exec bash "$HERE/sargo-test.sh" "$@" ;;
-  update) IFCHANGED=; [ "${2:-}" = --if-changed ] && IFCHANGED=1 ;;
-  *) sed -n '2,18p' "$0"; exit 1 ;;
+  update) FORCE=; [ "${2:-}" = --force ] && FORCE=1 ;;
+  *) sed -n '2,19p' "$0"; exit 1 ;;
 esac
 
 T=~/android/lineage-24.0
@@ -68,13 +69,21 @@ bash "$HERE/patches.sh" apply || stop "a patch does not apply (above)"
 # KC is the commit kbuild.sh --rom builds: the newest one that changed the kernel source.
 KC=$(git -C "$SRC" log -1 --format=%H HEAD -- . ':(exclude)backport-tools' ':(exclude,glob)*.md')
 echo "kernel: $(git -C "$SRC" log -1 --format='%h %s' "$KC" | cut -c1-80)"
-# What this build is made of: the kernel source (without backport-tools, whose commits, such as
-# the test result each run pushes, change nothing in the ROM) and every project's revision.
+# What this build is made of: the kernel commit and every project's revision (with our patches),
+# without LineageOS's own website, wiki and script projects, which the build does not read.
 STATE_FILE=~/sargo-bpf-test/last-published.state
-STATE=$( { git -C "$SRC" ls-tree -r "$KC" | grep -v $'\tbackport-tools/'; repo manifest -r -o - 2>/dev/null | grep -v 'kernel/google/msm-4.9'; } | sha256sum | cut -c1-16)
-if [ -n "$IFCHANGED" ] && [ "$STATE" = "$(cat "$STATE_FILE" 2>/dev/null)" ]; then
-  step "done: nothing changed since the last release ($STATE)"; exit 0
+{ echo "kernel $KC"; repo manifest -r -o - 2>/dev/null | python3 -Ic '
+import sys, xml.etree.ElementTree as X
+for p in X.parse(sys.stdin).getroot().iter("project"):
+    path = p.get("path") or p.get("name")
+    if not path.startswith(("lineage/", "kernel/google/msm-4.9", "tools/extract-utils")):
+        print(path, p.get("revision"))'; } | sort > "$STATE_FILE.new" || true
+[ "$(wc -l < "$STATE_FILE.new")" -gt 100 ] || stop "could not read the project revisions"
+CHANGED=$(comm -13 <(sort "$STATE_FILE" 2>/dev/null) "$STATE_FILE.new" | cut -d' ' -f1)
+if [ -z "$CHANGED" ] && [ -z "$FORCE" ]; then
+  step "done: nothing in the ROM changed since the last release (sargo update --force builds anyway)"; exit 0
 fi
+echo "changed since the last release: $(head -20 <<< "$CHANGED" | paste -sd' ')"
 
 # The kernel first and by itself: its LTO link and the Java compilers do not fit in memory together
 # (2026-12-15: 84 minutes for a link that takes 15 alone). The ROM build then only packages it.
@@ -118,7 +127,7 @@ NOTES="Kernel $(cut -f2 <<< "$R") ($KC on GitHub main): sargo-test $(cut -f3 <<<
 Installed and booted on a phone before publishing (without GApps); \`sargo install\` marks it Latest when its hardware check passes."
 gh release create "$TAG" "$DIR"/* -R "$REPO" --prerelease \
   --title "LineageOS 24.0 for Pixel 3a (sargo), $DATE" --notes "$NOTES"
-echo "$STATE" > "$STATE_FILE"
+mv "$STATE_FILE.new" "$STATE_FILE"
 echo "published: https://github.com/$REPO/releases/tag/$TAG"
 
 step "6/6 install it on every phone in phones.conf"

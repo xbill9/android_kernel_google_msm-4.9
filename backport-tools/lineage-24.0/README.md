@@ -9,7 +9,7 @@ the one marked Latest has passed the hardware check on a phone. Current test res
 
 | Command | Does | Time |
 |---|---|---|
-| `sargo update` | pulls LineageOS and applies `patches/` to it, commits the upstream kernel fixes that apply as is, builds the kernel, RAM-boots it on the phones and runs every test (nothing flashed; skipped when this same image has passed). On PASS it pushes the kernel, builds the ROM with it, boots the ROM on this machine's phone, publishes it as a prerelease and installs it on every phone; on FAIL it stops before the ROM build | 1 to 3 h |
+| `sargo update` | pulls LineageOS and applies `patches/` to it, commits the upstream kernel fixes that apply as is, builds the kernel, RAM-boots it on the phones and runs every test (nothing flashed; skipped when this same image has passed). On PASS it pushes the kernel, builds the ROM with it, boots the ROM on this machine's phone, publishes it as a prerelease and installs it on every phone; on FAIL it stops before the ROM build. When nothing in the ROM changed since the last release it stops after the pull; `sargo update --force` builds anyway | 1 to 3 h |
 | `sargo install` | installs the newest release on the phone (data kept, Google apps kept), compiles apps, runs the hardware check and marks the release Latest if it passes; `sargo install tested` takes the Latest one | 12 min, no taps (2026-11-19, four phones at once with `sargo install --all`); a phone without Google apps goes to recovery once |
 | `sargo test` | tests a kernel change in progress without building the ROM: builds the kernel at HEAD and runs the same tests; `--push` pushes on PASS; `--local` runs every check on this machine's phone alone | 15 min build + 22 min test |
 
