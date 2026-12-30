@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: xbill <xbill9@gmail.com>
+Date: Wed, 4 Nov 2026 14:15:49 -0500
+Subject: [PATCH] telephony: enable mobile data by default
+
+With mobile data off, the only connection after attach is IMS. On the
+Pixel 3a (sargo) with a Google Fi data-only SIM, cne drops its IMS request
+about a second later, Android tears the connection down, and with no
+connection left the phone detaches from LTE. Stock enables mobile data.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Ia5d09967f18d4f6fd4fce6f71b41b02067572e86
+---
+ config/telephony.mk | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/config/telephony.mk b/config/telephony.mk
+index 688184679bec1627d149a90b3f16078512f65d03..65f94bffed8bf803ba60b729acbfa65de288f21e 100644
+--- a/config/telephony.mk
++++ b/config/telephony.mk
+@@ -25,6 +25,6 @@ PRODUCT_PRODUCT_PROPERTIES += \
+ PRODUCT_PRODUCT_PROPERTIES += \
+     net.tethering.noprovisioning=true
+ 
+-# Disable mobile data by default
++# Enable mobile data by default (sargo: with it off, the only PDN is IMS; tearing it down detaches LTE)
+ PRODUCT_PRODUCT_PROPERTIES += \
+-    ro.com.android.mobiledata=false
++    ro.com.android.mobiledata=true

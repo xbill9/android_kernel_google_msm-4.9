@@ -1,0 +1,41 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: xbill <xbill9@gmail.com>
+Date: Wed, 4 Nov 2026 14:15:31 -0500
+Subject: [PATCH] US: add Google Fi (310260, IMSI 31026097) with h2g2
+
+Values match what a stock Pixel sends in SET_INITIAL_ATTACH_APN: profile 0
+(modem_cognitive), IPv6 at home, IPv4 roaming, PAP or CHAP. Without an
+entry a Fi SIM on 310260 falls back to fast.t-mobile.com.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I26bb7426779ad3197756a98f499dfd7f6a693bf0
+---
+ US.xml | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)
+
+diff --git a/US.xml b/US.xml
+index b384d0fb14c0f594ab2a3ffc96236e3e9a6da198..1600024f18f925bbf4a232111fa2803b46c9bdce 100644
+--- a/US.xml
++++ b/US.xml
+@@ -93,6 +93,21 @@
+         type="*"
+         user="@mycricket.com"
+     />
++    <apn
++        mcc="310"
++        mnc="260"
++        carrier="Google Fi"
++        apn="h2g2"
++        authtype="3"
++        mmsc="http://mmsc1.g-mms.com/mms/wapenc"
++        modem_cognitive="true"
++        mvno_match_data="31026097"
++        mvno_type="imsi"
++        profile_id="0"
++        protocol="IPV6"
++        roaming_protocol="IP"
++        type="default,ia,mms,supl,hipri,fota,cbs"
++    />
+     <apn
+         mcc="310"
+         mnc="290"

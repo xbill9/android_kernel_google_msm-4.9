@@ -1,0 +1,53 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: xbill <xbill9@gmail.com>
+Date: Sat, 14 Nov 2026 21:37:09 -0500
+Subject: [PATCH] ConnectivityTestPreparer: Do not read net-utils constants in
+ checkQuic
+
+framework.jar carries its own copy of com.android.net.module.util, and
+the boot class path wins over the app's copy, whose fields are hidden
+API for the app: checkQuic died with NoSuchFieldError on
+NetworkStackConstants.IPV4_ADDR_ANY and the CTS Net modules stopped at
+their setup check. Parse the wildcard addresses and format the header
+bytes locally instead.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I22700359549d5ccb4bee7e3c37b9af27074a14d4
+---
+ .../connectivitypreparer/ConnectivityCheckTest.kt        | 9 ++++-----
+ 1 file changed, 4 insertions(+), 5 deletions(-)
+
+diff --git a/staticlibs/testutils/app/connectivitychecker/src/com/android/testutils/connectivitypreparer/ConnectivityCheckTest.kt b/staticlibs/testutils/app/connectivitychecker/src/com/android/testutils/connectivitypreparer/ConnectivityCheckTest.kt
+index c1949df6971372e49035155ea85000217bcddb46..360017c88cb12cf5eec16e5e9946f77c6e20e0f4 100644
+--- a/staticlibs/testutils/app/connectivitychecker/src/com/android/testutils/connectivitypreparer/ConnectivityCheckTest.kt
++++ b/staticlibs/testutils/app/connectivitychecker/src/com/android/testutils/connectivitypreparer/ConnectivityCheckTest.kt
+@@ -29,9 +29,6 @@ import android.telephony.TelephonyManager
+ import android.util.Log
+ import androidx.test.ext.junit.runners.AndroidJUnit4
+ import androidx.test.platform.app.InstrumentationRegistry
+-import com.android.net.module.util.HexDump
+-import com.android.net.module.util.NetworkStackConstants.IPV4_ADDR_ANY
+-import com.android.net.module.util.NetworkStackConstants.IPV6_ADDR_ANY
+ import com.android.testutils.AutoReleaseNetworkCallbackRule
+ import com.android.testutils.ConnectUtil
+ import com.android.testutils.TestableNetworkCallback
+@@ -139,7 +136,9 @@ class ConnectivityCheckTest {
+         // Same endpoint as used in MultinetworkApiTest in CTS
+         val hostname = "connectivitycheck.android.com"
+         val targetAddrs = network.getAllByName(hostname)
+-        val bindAddr = if (ipv6) IPV6_ADDR_ANY else IPV4_ADDR_ANY
++        // Not NetworkStackConstants.IPV{4,6}_ADDR_ANY: framework.jar has its own copy of that
++        // class, which wins over this app's and whose fields are hidden API (NoSuchFieldError).
++        val bindAddr = parseNumericAddress(if (ipv6) "::" else "0.0.0.0")
+         if (targetAddrs.isEmpty()) {
+             Log.d(logTag, "No addresses found for $hostname")
+             return
+@@ -187,7 +186,7 @@ class ConnectivityCheckTest {
+                     val headerBytes = receivedPacket.data.copyOfRange(
+                         0, receivedPacket.length.coerceAtMost(15))
+                     Log.d(logTag, "Received invalid connection ID on QUIC try $i: " +
+-                            HexDump.toHexString(headerBytes))
++                            headerBytes.joinToString("") { "%02X".format(it) })
+                 }
+             }
+             fail("QUIC is not working on $netLabel connecting to $targetAddr " +

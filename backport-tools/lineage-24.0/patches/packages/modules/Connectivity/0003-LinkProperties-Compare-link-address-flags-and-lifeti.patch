@@ -1,0 +1,59 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: xbill <xbill9@gmail.com>
+Date: Sat, 14 Nov 2026 21:37:09 -0500
+Subject: [PATCH] LinkProperties: Compare link address flags and lifetimes in
+ equals()
+
+isIdenticalAddresses() compares the IP addresses alone. IpClient and
+ConnectivityService both drop a LinkProperties update that equals the
+previous one, so an IPv6 router advertisement that only refreshes an
+address's preferred lifetime never reaches ConnectivityService or apps.
+They keep the deprecation time from when the address first appeared,
+and on a router with short lifetimes (600 s here) every global address
+counts as deprecated 10 minutes after Wi-Fi connects:
+LinkProperties.isReachable() of a global IPv6 destination turns false
+and the CTS Net setup check fails, although the kernel still has the
+addresses as preferred.
+
+Also compare the LinkAddress objects (flags, scope, lifetimes).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Iad80d18e64f8fc52e358d10f09a1cdbc54809bdb
+---
+ framework/src/android/net/LinkProperties.java | 16 ++++++++++++++++
+ 1 file changed, 16 insertions(+)
+
+diff --git a/framework/src/android/net/LinkProperties.java b/framework/src/android/net/LinkProperties.java
+index 146dbabc3524b45e8862c0589ad4e3edb2aa7900..e76ce268da07d53c54d071643243f51abaa8a46c 100644
+--- a/framework/src/android/net/LinkProperties.java
++++ b/framework/src/android/net/LinkProperties.java
+@@ -1666,6 +1666,7 @@ public final class LinkProperties implements Parcelable {
+          */
+         return isIdenticalInterfaceName(target)
+                 && isIdenticalAddresses(target)
++                && isIdenticalLinkAddressStates(target)
+                 && isIdenticalDhcpServerAddress(target)
+                 && isIdenticalDnses(target)
+                 && isIdenticalPrivateDns(target)
+@@ -1682,6 +1683,21 @@ public final class LinkProperties implements Parcelable {
+                 && isIdenticalCaptivePortalData(target);
+     }
+ 
++    /**
++     * Compares the {@link LinkAddress} objects of this {@code LinkProperties} with those of the
++     * target, including their flags and lifetimes ({@link LinkAddress#equals}).
++     * {@link #isIdenticalAddresses} compares the IP addresses alone, so without this check a
++     * change that only refreshes the preferred lifetime of an address (an IPv6 router
++     * advertisement re-announcing its prefix) leaves the receiver with the old deprecation time,
++     * and once that time passes {@link LinkAddress#isGlobalPreferred} reports the address as
++     * deprecated although the kernel still has it as preferred.
++     */
++    private boolean isIdenticalLinkAddressStates(@NonNull LinkProperties target) {
++        final List<LinkAddress> left = getLinkAddresses();
++        final List<LinkAddress> right = target.getLinkAddresses();
++        return left.size() == right.size() && left.containsAll(right);
++    }
++
+     /**
+      * Generate hashcode based on significant fields
+      *

@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: xbill9 <xbill9@gmail.com>
+Date: Wed, 25 Nov 2026 11:21:15 -0500
+Subject: [PATCH] Use backported membarrier commands on pre-4.14 kernels
+
+IsMemBarrierSupported() decided from the kernel version alone, so the
+Pixel 3a 4.9 kernel, which has the private expedited commands and
+SYNC_CORE backported (kernel 5f5acb1b48ca), still got ENOSYS for all of
+them: "FaultHandler: MEMBARRIER_CMD_REGISTER_PRIVATE_EXPEDITED failed:
+38 Function not implemented" on every start, no sync-core flush after
+JIT code changes, and checkpoints in place of membarrier() for making
+classes visibly initialized. Below 4.14, ask MEMBARRIER_CMD_QUERY and
+use membarrier() when it reports MEMBARRIER_CMD_PRIVATE_EXPEDITED.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I5f67bcc7d880f2acbb8368d16e95650db1a2f941
+---
+ libartbase/base/membarrier.cc | 11 ++++++++++-
+ 1 file changed, 10 insertions(+), 1 deletion(-)
+
+diff --git a/libartbase/base/membarrier.cc b/libartbase/base/membarrier.cc
+index 07b132ee02be52f524f6b809100cd8a1fef3b329..24c78b44f763758ee2df6f1f7838c04980eafde1 100644
+--- a/libartbase/base/membarrier.cc
++++ b/libartbase/base/membarrier.cc
+@@ -53,7 +53,16 @@ static bool IsMemBarrierSupported() {
+   // MEMBARRIER_CMD_PRIVATE_EXPEDITED is supported since Linux 4.14.
+   // MEMBARRIER_CMD_PRIVATE_EXPEDITED_SYNC_CORE is supported since Linux 4.16.
+   // Lowest Linux version useful for ART is 4.14.
+-  return IsKernelVersionAtLeast(4, 14);
++  if (IsKernelVersionAtLeast(4, 14)) {
++    return true;
++  }
++  // An older kernel with the private expedited commands backported (the Pixel 3a 4.9
++  // kernel) reports them through MEMBARRIER_CMD_QUERY. Callers handle an unsupported
++  // command themselves, as they do on 4.14 and 4.15 kernels without SYNC_CORE.
++  static constexpr int kPrivateExpedited =
++      static_cast<int>(MembarrierCommand::kPrivateExpedited);
++  int commands = syscall(__NR_membarrier, static_cast<int>(MembarrierCommand::kQuery), 0);
++  return commands > 0 && (commands & kPrivateExpedited) != 0;
+ }
+ 
+ int membarrier(MembarrierCommand command) {

@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: xbill9 <xbill9@gmail.com>
+Date: Wed, 30 Dec 2026 11:29:06 -0500
+Subject: [PATCH] Collect garbage earlier in soong_build
+
+A full analysis of the sargo tree on a 32 GB machine: 1062 s instead of
+2431 s, with byte-identical ninja files. The default GC setting let the
+heap reach 66 GB and swap.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: Iac16ff058083c58fb400813fbba74c27a71a14f4
+---
+ bootstrap/command.go | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/bootstrap/command.go b/bootstrap/command.go
+index e5f6862942dd630d071faaa9408dfde86dbeb6a3..436f94dd8c6fc8d8911ad95833dd1ee55e4dc6cd 100644
+--- a/bootstrap/command.go
++++ b/bootstrap/command.go
+@@ -72,6 +72,10 @@ func RunBlueprint(args Args, stopBefore StopBefore, ctx *blueprint.Context, conf
+ 
+ 	if args.NoGC {
+ 		debug.SetGCPercent(-1)
++	} else {
++		// The default (100) lets the heap grow to twice the live data: 66 GB for a full
++		// analysis, which swaps on a 32 GB machine.
++		debug.SetGCPercent(40)
+ 	}
+ 
+ 	if args.Cpuprofile != "" {

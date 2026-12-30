@@ -1,0 +1,40 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: xbill9 <xbill9@gmail.com>
+Date: Tue, 24 Nov 2026 18:46:16 -0500
+Subject: [PATCH] Firewall: no policy allowlist for restricted networks
+
+getUidsDisallowedByPolicyForNetwork() leaves restricted networks (IMS,
+for example) alone by disallowing nobody, but
+getUidRangeParcelsAllowedByPolicyForNetwork() turned that empty list
+into an allowlist of every UID (0-2147483647 at sub priority 999).
+netd lets any UID inside a physical network's UID ranges use it
+whatever its permission, so every app could bind to the IMS network,
+which requires PERMISSION_SYSTEM: CtsNetTestCases
+ConnectivityManagerTest#testRestrictedNetworkPermission failed with
+"Expected an exception of class java.io.IOException". Restricted
+networks now get no policy allowlist, as before the firewall change.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Ic317967ff281dc512bcd80464138887d90477e14
+---
+ service/src/com/android/server/ConnectivityService.java | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/service/src/com/android/server/ConnectivityService.java b/service/src/com/android/server/ConnectivityService.java
+index 4384947ac4082f4e0de753deefaeb84ce6fd3ab8..0b3cd56019668197a342298aa8cdd300956f0bcb 100644
+--- a/service/src/com/android/server/ConnectivityService.java
++++ b/service/src/com/android/server/ConnectivityService.java
+@@ -959,6 +959,13 @@ public class ConnectivityService extends IConnectivityManager.Stub
+      */
+     private UidRangeParcel[] getUidRangeParcelsAllowedByPolicyForNetwork(
+             @NonNull final NetworkAgentInfo nai) {
++        if (!nai.networkCapabilities.hasCapability(NET_CAPABILITY_NOT_RESTRICTED)) {
++            // A restricted network (IMS, for example) keeps its own access rules. An allowlist
++            // here would cover every UID, and netd lets any UID in a physical network's ranges
++            // use it whatever its permission: apps without CONNECTIVITY_USE_RESTRICTED_NETWORKS
++            // could then bind to it (CtsNetTestCases testRestrictedNetworkPermission).
++            return new UidRangeParcel[0];
++        }
+         final var uids = getUidsDisallowedByPolicyForNetwork(nai);
+         final var ranges = new ArrayList<UidRangeParcel>();
+         int lastUid = 0;

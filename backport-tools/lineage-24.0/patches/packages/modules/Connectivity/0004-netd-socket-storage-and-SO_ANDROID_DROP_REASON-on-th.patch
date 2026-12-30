@@ -1,0 +1,81 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: xbill9 <xbill9@gmail.com>
+Date: Tue, 24 Nov 2026 12:55:54 -0500
+Subject: [PATCH] netd: socket storage and SO_ANDROID_DROP_REASON on the sargo
+ kernel (reported as 5.4)
+
+The sargo 4.9 kernel has socket storage for socket-create programs
+(kernel d86f1818b63f, 099d3be52076) and for getsockopt programs.
+Create the sk_storage map from 5.4, fill it in the 5.4 socket-create
+program, and answer SO_ANDROID_DROP_REASON in the 5.4 getsockopt
+program. Without it android_getnetworkblockedreason() returned
+-ENOPROTOOPT and three CtsNetTestCases NetworkNdkTest#testBlockedReason
+tests failed. Needs a kernel with those two commits: on an older one
+the 5.4 socket-create program does not load.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I6774d303f8a9390be89cdae047a5a1b79c0e15f2
+---
+ bpf/progs/include/bpf_helpers.h |  2 +-
+ bpf/progs/netd.c                | 14 ++++++++++----
+ 2 files changed, 11 insertions(+), 5 deletions(-)
+
+diff --git a/bpf/progs/include/bpf_helpers.h b/bpf/progs/include/bpf_helpers.h
+index 997636e6723a9d04e58bd3b971e6e7d02280249e..fd2b10a1321c03a82713ea3aba373a9f8cccc25c 100644
+--- a/bpf/progs/include/bpf_helpers.h
++++ b/bpf/progs/include/bpf_helpers.h
+@@ -312,7 +312,7 @@ static long (*bpf_sk_storage_delete_unsafe) (const void* sk_storage,
+                                   min_api, max_api, mapFlags)                           \
+     DEFINE_BPF_MAP_BASE(the_map, SK_STORAGE, sizeof(uint32_t), sizeof(ValueType),       \
+                         0, usr, grp, md, selinux, pindir,                               \
+-                        KVER_5_10, KVER_INF, min_api, max_api, mapFlags);               \
++                        KVER_5_4,  KVER_INF, min_api, max_api, mapFlags);               \
+     DEFINE_LIBBPF_MAP(the_map, SK_STORAGE, uint32_t, ValueType, 0, mapFlags);           \
+     BPF_ANNOTATE_KV_PAIR(the_map, uint32_t, ValueType);                                 \
+                                                                                         \
+diff --git a/bpf/progs/netd.c b/bpf/progs/netd.c
+index 9b9b0cc6ae941e2c6e5b81e9a0351d93ec6941b1..869a4efd1c7df55166fb7aba1612de2b3d4e97e4 100644
+--- a/bpf/progs/netd.c
++++ b/bpf/progs/netd.c
+@@ -1179,7 +1179,8 @@ function uint8_t get_app_permissions(uint32_t uid) {
+ function int inet_socket_create(struct bpf_sock* sk, const struct kver_uint kver) {
+     uint64_t gid_uid = bpf_get_current_uid_gid();
+ 
+-    if (KVER_IS_AT_LEAST(kver, 5, 10)) {
++    // 5.4: the sargo 4.9 kernel, reported as 5.4, has socket storage for socket-create programs.
++    if (KVER_IS_AT_LEAST(kver, 5, 4)) {
+         SkStorageValue *sks = bpf_sk_storage_get(sk, 0, BPF_SK_STORAGE_GET_F_CREATE);
+         if (sks) {
+             sks->cookie = bpf_get_sk_cookie(sk);
+@@ -1211,7 +1212,12 @@ DEFINE_NETD_T_BPF_PROG_KVER(cgroupsock, inet_create, 5_10)
+     return inet_socket_create(sk, KVER_5_10);
+ }
+ 
+-DEFINE_NETD_T_BPF_PROG_KVER_RANGE(cgroupsock, inet_create, 4_14, 5_10)
++DEFINE_NETD_T_BPF_PROG_KVER_RANGE(cgroupsock, inet_create, 5_4, 5_10)
++(struct bpf_sock* sk) {
++    return inet_socket_create(sk, KVER_5_4);
++}
++
++DEFINE_NETD_T_BPF_PROG_KVER_RANGE(cgroupsock, inet_create, 4_14, 5_4)
+ (struct bpf_sock* sk) {
+     return inet_socket_create(sk, KVER_4_14);
+ }
+@@ -1388,7 +1394,7 @@ DEFINE_NETD_BPF_PROG_RANGES(sendmsg6, udp6_sendmsg, 4_19, INF, V, MAXAPI)
+ function int inet_getsockopt(struct bpf_sockopt *ctx,
+                              const struct kver_uint kver,
+                              const struct sdk_level_uint lvl) {
+-    SkStorageValue *sks = KVER_IS_AT_LEAST(kver, 5, 10) ? bpf_sk_storage_get(ctx->sk, 0, 0) : NULL;
++    SkStorageValue *sks = KVER_IS_AT_LEAST(kver, 5, 4) ? bpf_sk_storage_get(ctx->sk, 0, 0) : NULL;
+     uint8_t *optval_end = ctx->optval_end;
+     uint8_t *optval = ctx->optval;
+ 
+@@ -1411,7 +1417,7 @@ function int inet_getsockopt(struct bpf_sockopt *ctx,
+         return BPF_ALLOW;
+     }
+ 
+-    if (KVER_IS_AT_LEAST(kver, 5, 10)
++    if (KVER_IS_AT_LEAST(kver, 5, 4)
+         && ctx->level == SOL_SOCKET
+         && ctx->optname == SO_ANDROID_DROP_REASON) {
+ 

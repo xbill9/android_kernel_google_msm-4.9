@@ -1,0 +1,114 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: xbill9 <xbill9@gmail.com>
+Date: Fri, 23 Oct 2026 23:20:19 -0400
+Subject: [PATCH] init: Restore the fscrypt session keyring for old kernels
+
+vold installs fscrypt keys into an "fscrypt" keyring in a session keyring
+shared by every process when the kernel lacks FS_IOC_ADD_ENCRYPTION_KEY.
+Android 17 dropped both setup steps; restore them as in LineageOS 23.2:
+init joins a session keyring at second stage, and mount_all creates the
+fscrypt keyring on encrypted devices.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I7f597e99a58ceee2a2af975076e9425ffe5864c6
+---
+ init/builtins.cpp                |  3 +++
+ init/fscrypt_init_extensions.cpp | 25 +++++++++++++++++++++++++
+ init/fscrypt_init_extensions.h   |  6 ++++++
+ init/init.cpp                    |  3 +++
+ 4 files changed, 37 insertions(+)
+
+diff --git a/init/builtins.cpp b/init/builtins.cpp
+index 2e4a3b4dc77c57b9edbc9ed5350aa4f546af409b..8f34ce3ca22b6f67cd917edaf5b0cfdf450748c5 100644
+--- a/init/builtins.cpp
++++ b/init/builtins.cpp
+@@ -594,6 +594,9 @@ static Result<void> queue_fs_event(int code) {
+     } else if (code == FS_MGR_MNTALL_DEV_FILE_ENCRYPTED ||
+                code == FS_MGR_MNTALL_DEV_IS_METADATA_ENCRYPTED ||
+                code == FS_MGR_MNTALL_DEV_NEEDS_METADATA_ENCRYPTION) {
++        if (!FscryptInstallKeyring()) {
++            return Error() << "FscryptInstallKeyring() failed";
++        }
+         SetProperty("ro.crypto.state", "encrypted");
+ 
+         // Although encrypted, vold has already set the device up, so we do not need to
+diff --git a/init/fscrypt_init_extensions.cpp b/init/fscrypt_init_extensions.cpp
+index 6a561e54cc694cc7048d960969c1b0a976d804e8..ba39b9837977098d0a7c3ad0a7b7392c5657f983 100644
+--- a/init/fscrypt_init_extensions.cpp
++++ b/init/fscrypt_init_extensions.cpp
+@@ -19,8 +19,10 @@
+ #include <dirent.h>
+ #include <errno.h>
+ #include <fts.h>
++#include <linux/keyctl.h>
+ #include <sys/mount.h>
+ #include <sys/stat.h>
++#include <sys/syscall.h>
+ #include <unistd.h>
+ 
+ #include <string>
+@@ -40,6 +42,29 @@
+ 
+ using namespace android::fscrypt;
+ 
++// Set up a session keyring that all processes will have access to. It will
++// hold the FBE encryption keys. No process should override its session keyring.
++void FscryptJoinSessionKeyring() {
++    syscall(__NR_keyctl, KEYCTL_GET_KEYRING_ID, KEY_SPEC_SESSION_KEYRING, 1);
++}
++
++bool FscryptInstallKeyring() {
++    if (syscall(__NR_keyctl, KEYCTL_SEARCH, KEY_SPEC_SESSION_KEYRING, "keyring", "fscrypt", 0) !=
++        -1) {
++        LOG(INFO) << "Keyring is already created";
++        return true;
++    }
++    long device_keyring =
++            syscall(__NR_add_key, "keyring", "fscrypt", nullptr, 0, KEY_SPEC_SESSION_KEYRING);
++
++    if (device_keyring == -1) {
++        PLOG(ERROR) << "Failed to create keyring";
++        return false;
++    }
++    LOG(INFO) << "Keyring created with id " << device_keyring << " in process " << getpid();
++    return true;
++}
++
+ // TODO(b/139378601): use a single central implementation of this.
+ static void delete_dir_contents(const std::string& dir) {
+     char* const paths[2] = {const_cast<char*>(dir.c_str()), nullptr};
+diff --git a/init/fscrypt_init_extensions.h b/init/fscrypt_init_extensions.h
+index 5e0269a3b096e167d7ecc76c15afdd221a4560f9..34412ca2034d2668bf27601e660bb1f5fd29e0a6 100644
+--- a/init/fscrypt_init_extensions.h
++++ b/init/fscrypt_init_extensions.h
+@@ -27,3 +27,9 @@ enum class FscryptAction {
+ 
+ bool FscryptSetDirectoryPolicy(const std::string& ref_basename, FscryptAction action,
+                                const std::string& dir);
++
++// Kernels without FS_IOC_ADD_ENCRYPTION_KEY (such as 4.9) look fscrypt keys up
++// in the opening process's keyrings, so vold puts them in an "fscrypt" keyring
++// in a session keyring shared by every process init starts.
++void FscryptJoinSessionKeyring();
++bool FscryptInstallKeyring();
+diff --git a/init/init.cpp b/init/init.cpp
+index aec2688fc8387d1166be7e6a6e24e4a536337c03..bfdee4004e56b674ad2d34d8899323576c45f05e 100644
+--- a/init/init.cpp
++++ b/init/init.cpp
+@@ -72,6 +72,7 @@
+ #include "epoll.h"
+ #include "first_stage_init.h"
+ #include "first_stage_mount.h"
++#include "fscrypt_init_extensions.h"
+ #include "import_parser.h"
+ #include "keychords.h"
+ #include "lmkd_service.h"
+@@ -1106,6 +1107,8 @@ int SecondStageMain(int argc, char** argv) {
+                    << " to /proc/1/oom_score_adj: " << result.error();
+     }
+ 
++    FscryptJoinSessionKeyring();
++
+     // Indicate that booting is in progress to background fw loaders, etc.
+     close(open("/dev/.booting", O_WRONLY | O_CREAT | O_CLOEXEC, 0000));
+ 
