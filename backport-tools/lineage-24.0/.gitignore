@@ -1,0 +1,2 @@
+# the kernel tree ignores every "patches" (quilt); these are our LineageOS patches
+!patches
