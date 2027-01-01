@@ -129,6 +129,8 @@ gh release create "$TAG" "$DIR"/* -R "$REPO" --prerelease \
   --title "LineageOS 24.0 for Pixel 3a (sargo), $DATE" --notes "$NOTES"
 mv "$STATE_FILE.new" "$STATE_FILE"
 echo "published: https://github.com/$REPO/releases/tag/$TAG"
+# Published builds can be downloaded again: keep the newest three here.
+ls -d ~/sargo-bpf-test/build-24.0-????????-???? | sort | head -n -3 | xargs -r rm -rf
 
 step "6/6 install it on every phone in phones.conf"
 bash "$HERE/phone-install-24.sh" --all "$TAG" \
