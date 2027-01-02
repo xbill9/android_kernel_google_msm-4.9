@@ -1571,3 +1571,7 @@
 1568	8db30c7c072a	usb: gadget: f_fs: fix use-after-free of ffs_dev in ffs_free_inst()	ported	f8a980889d99	same use-after-free in the msm inst_status scheme: ffs_inst_clean() clears the pointer of a mount that still refers to the dev
 1569	1b1833b8f797	f2fs: avoid false corruption report for stale file handles	n/a	-	CONFIG_FHANDLE is not set and nothing built calls fh_to_dentry(): no file handles are opened
 1570	7fd2e263380a	usb: gadget: f_fs: fix use-after-free of ffs_dev in ffs_data_put()	n/a	-	ffs_release_dev() here reads ffs->private_data under ffs_dev_lock already
+1571	054042d3b845	netlink: rewind msg_iter when a send fails	n/a	-	only matters to a caller that retries with the same msghdr: 4.9 has no io_uring, and every socket syscall here builds a new iterator
+1572	9cf9e56a1ec6	net: usb: cdc_ncm: ensure low-mem NTB size forces a short packet	n/a	-	the low-memory fallback (tx_low_mem_val) is not in 4.9: a failed allocation of tx_max drops the frame
+1573	3d9d0f41cbc3	net: stmmac: Align BUF_SIZE_8KiB to 16 bytes within 13-bit descriptor field	n/a	-	stmmac is not built (no STMMAC option in .config, no objects)
+1574	71da2bd997c1	net: stmmac: Explicitly limit normal descriptor buffer sizes	n/a	-	stmmac is not built (no STMMAC option in .config, no objects)
